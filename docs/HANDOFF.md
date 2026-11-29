@@ -1,5 +1,11 @@
 # GaDu · Diário de bordo entre IAs
 
+## 28/11/2026 · ChatGPT · Próximo ciclo Saúde e bem-estar
+
+Pedido: priorizar saúde, alimentação e acompanhamento de medicamentos prescritos (incluindo Mounjaro), com execução via Codex e testes antes de publicar. Revisados ROADMAP, PROJECT_STATUS, FEATURE_MATRIX, planejamento de saúde e entradas recentes deste diário. PR #139 consta publicado (1adc587); PR #137 consta publicado, com síntese/validação pendentes; `feat/hoje-resumos` consta desenvolvida. Confirmar estado real das branches/PRs, revisar diffs e executar testes antes de iniciar implementação. Não há validação de aparelho ou CI novo nesta sessão.
+
+Próximo passo exato para Codex: revisar as frentes anteriores conforme AGENTS.md, depois abrir PR Saúde-0 com ADR de dados sensíveis, consentimento e threat model; preparar MVP com dados sintéticos, flag desligada e testes. Não alterar `isSensitive` global, aplicar migração ou habilitar transferência de saúde para IA sem aprovação específica. Publicar somente após gates e revisão; registrar evidências, rollback e pendências no HANDOFF, PROJECT_STATUS, CHANGELOG e matriz. Sem diagnóstico, prescrição ou ajuste de medicação. Não incluir dados reais de saúde no GitHub.
+
 ## 24/11/2026 · 23:48 · Codex · Resumos do Hoje
 
 A branch `feat/hoje-resumos` acrescenta gastos do dia a dia de até seis meses do ano corrente e os dois limites por categoria com maior uso no mês. O bloco Progresso agrupa metas por situação com o resumo já consultado. A pessoa pode usar a home com a conta vazia. Os painéis usam endpoints existentes, com sessão e sem gravações. Cubra a tela larga com dados e a tela móvel vazia em `e2e/auth.e2e.cjs`.
