@@ -1,5 +1,20 @@
 # Integrações de saúde: Metas & Conquistas + Samsung Health
 
+## Evolução P1 · GaDu Saúde e bem-estar (28/11/2026)
+
+Estado: **planejado**. Ampliação do plano de integração abaixo; mantém importação manual antes do companion. Escopo inicial Pessoal, mobile first, voz e texto, acessibilidade, tema claro/escuro.
+
+### MVP funcional
+- Diário de peso, circunferência abdominal, alimentação (refeições e estimativas identificadas), hidratação, atividade, sintomas e bem-estar. Metas de saúde definidas pelo usuário, sem recomendar restrições perigosas.
+- Medicamentos genéricos: nome, dose e unidade conforme prescrição informada, frequência, data/hora, registro de tomada/aplicação, status pendente/confirmado e observações. Para tirzepatida/Mounjaro, registrar também local de aplicação opcional e efeitos percebidos. Nunca sugerir iniciar, aumentar, repetir ou compensar dose. Lembretes reproduzem plano informado; não geram prescrição. Dose esquecida: remeter à bula vigente e ao profissional, sem instrução automática de reaplicação. Evitar confirmação dupla; editar/desfazer com trilha mínima. Sintomas intensos, persistentes ou sinais de urgência recebem orientação de procurar assistência, não diagnóstico.
+- Histórico e gráficos de peso/medidas; consultas e exames com origem e data; exportação de resumo para o próprio titular. Não inferir causalidade entre sintomas, medicamento e peso. Histórico hospitalar só fornecido/importado voluntariamente, com fonte, nunca copiado de chats sem autorização.
+- Lembretes no Hoje mediante opt-in, sem nome de medicamento/sintoma no push ou calendário externo por padrão. Ações por voz no contexto privado, confirmação explícita, alternativa por formulário. Começar com dados sintéticos e sem envio ao modelo; definir rota dedicada, não reutilizar memória geral ou indexação vetorial. Voz em nuvem para saúde exige avaliação e autorização específica; oferecer entrada manual.
+
+### Segurança e aceitação
+- Saúde-0: ADR e ameaça, finalidades e base legal/consentimento destacado, minimização, acesso e exclusão, retenção, criptografia, segregação, backups e revogação; não reduzir a proteção global existente. Identificar e revisar conflito com política atual de bloqueio de saúde antes do código que persiste dados. Nada de dados reais em Git, logs, telemetria, prompts, analytics, cache PWA ou notificações abertas. Acesso por sessão, RLS e S-05, sem admin lendo registros pessoais, testes de isolamento e revogação. Exportação pelo titular e exclusão incluindo derivados conforme política aprovada.
+- Saúde-1: protótipo e componentes isolados com dados fictícios, feature flag desligada por padrão; migração aditiva, rollback e autorização explícita antes de aplicação em produção. Testes de datas, unidade e registro, duplicidade, edição/desfazer, autorização, privacidade, falhas, aviso de urgência, acessibilidade e E2E mobile/desktop. Sem IA clínica autônoma. Saúde-2: gráficos, importação CSV com prévia/consentimento, metas e alertas privados. Saúde-3: conector Health Connect em fase posterior (aprovação própria).
+- Gate: typecheck, unitários, integração, banco/isolamento, build, E2E público e autenticado, revisão independente e CI verde; verificar preview e rollback. Publicar somente após gates e aprovações de alto risco. Documentar resultados reais e o que não foi testado.
+
 Estado em 14/11/2026: **Planejado**. Nenhuma integração, app nativo ou tabela existe. Fontes consultadas em 14/11/2026.
 
 Legenda: **[Fato]** = verificado em fonte citada. **[Proposta]** = decisão a aprovar. **[A confirmar]** = fonte parcial, de comunidade ou conflitante.
