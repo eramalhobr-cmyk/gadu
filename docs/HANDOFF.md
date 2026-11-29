@@ -1,5 +1,13 @@
 # GaDu · Diário de bordo entre IAs
 
+## 29/11/2026 · ChatGPT · Investimentos, lembretes e Saúde-0
+
+- PR #143: CI e E2E autenticado aprovados; squash merge `fd58a0e` na main; status Vercel gadu-agent e gadu success. Ainda não validado em aparelho/conta real nesta sessão. Sinais usam preços públicos; sem execução de ordens.
+- PR #142: log do E2E identificou dois títulos de Lembretes, um com ícone. Corrigido seletor exato (`911b343`); sincronizada main após #143 preservando os testes de ambas as frentes (`f78f9a8`). PR sem conflito; CI da revisão integrada: GaDu pull request checks = in_progress; GaDu e2e com login = in_progress. Não marcar publicado até merge, Vercel e verificação. Não rebaixar o gate de E2E.
+- PR #144: ADR Saúde-0 proposto em [ADR_SAUDE_PRIVACIDADE.md](ADR_SAUDE_PRIVACIDADE.md) (`c27757d`), sem persistência, dados reais, migração ou alteração de permissões. Revisar ADR, implementar protótipo isolado com fixtures e flag desligada, depois testar e solicitar aprovações específicas para migração/ativação. Sem ajuste de dose pelo app. Não foi executada sessão Codex nesta conversa.
+- Retomada: conferir CI do #142 na revisão integrada, corrigir falhas se houver, merge apenas verde e validar deploy. Atualizar CHANGELOG, PROJECT_STATUS, ROADMAP e matriz conforme as entregas verificadas; retomar Saúde-1 e depois roadmap. Testes locais não executados nesta sessão; evidência de CI é do GitHub.
+
+
 ## 28/11/2026 · ChatGPT · Próximo ciclo Saúde e bem-estar
 
 Pedido: priorizar saúde, alimentação e acompanhamento de medicamentos prescritos (incluindo Mounjaro), com execução via Codex e testes antes de publicar. Revisados ROADMAP, PROJECT_STATUS, FEATURE_MATRIX, planejamento de saúde e entradas recentes deste diário. PR #139 consta publicado (1adc587); PR #137 consta publicado, com síntese/validação pendentes; `feat/hoje-resumos` consta desenvolvida. Confirmar estado real das branches/PRs, revisar diffs e executar testes antes de iniciar implementação. Não há validação de aparelho ou CI novo nesta sessão.
