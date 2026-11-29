@@ -1,5 +1,37 @@
 # GaDu · Roadmap
 
+## Prioridades em ondas (29/11/2026, Claude Code)
+
+Pedido do Eduardo: no mínimo 5 frentes em paralelo, cada uma até a publicação. Uma branch e um PR por frente, e só entra no `main` com o CI verde. O que mexe em banco ou custo espera aprovação antes de ir para produção.
+
+### Onda 1 · 5 frentes em paralelo
+| Frente | PR | Situação |
+|---|---|---|
+| Investimentos · Sinais: IA dos EUA (8) e líderes da B3 (10), analistas Tendência/Momento/Força relativa/Risco, backtest walk-forward contra comprar e segurar, perguntas por voz | #143 | publicado |
+| Consumo de IA por pessoa: uso por tipo em Ajustes e painel do administrador | #141 | publicado · teto próprio por pessoa espera aprovação (2 funções SQL) |
+| Lembretes: tela própria, concluir pela conversa | #142 | publicado |
+| Financeiro pela conversa: "paguei a luz", "lança os fixos", "a confirmar" | #145 | publicado · registro `fin_log` escrito e **não aplicado** (espera aprovação; `FINANCE_LOG_ENABLED` desligado) |
+| Design System etapa 2: estilos inline, CSS duplicado, `Field` | #146 | em CI |
+
+### Onda 2 · próxima
+| Frente | Depende de |
+|---|---|
+| Voz natural (código do Codex pronto): aplicar `20261125090001_orcamento_fala.sql` e ligar `SPEECH_ENABLED=1` | aprovação do Eduardo (custo ~US$ 0,04 por mil caracteres) |
+| Investimentos · lista própria por voz ("acompanha a Nvidia"), tabela por pessoa com RLS | aprovação (migração) |
+| Investimentos · dados fundamentais de fonte confiável e teste mais longo, depois nota diária no briefing com teto | aprovação (custo) |
+| Consumo · editar o teto de cada pessoa no painel | aprovação (SQL proposto no PR #141) |
+| Financeiro · ligar o registro e as regras de classificação (`fin_regras`) | aprovação (migração) |
+| Metas fase 3 (recomendações com dados reais) e busca por significado (embeddings) | — |
+| Rascunho de resposta no Gmail, com aprovação | permissão no Google Cloud |
+
+### Onda 3 · decisões ou arquivos do Eduardo
+- Segurança: senhas vazadas (painel do Supabase) e S-09 (plano Pro ou cópia agendada); S-08 organizações.
+- 3D: projeto 3MF da A1, guardar `.scad` e versões, figura a partir de foto.
+- Spotify, logo novo, Casa Inteligente (adiada).
+
+### Sempre em paralelo (no aparelho)
+- Checklist do celular: transcrição na nuvem, Lembretes, Financeiro por voz, Investimentos, Voltar do Android, Gmail.
+
 ## Próximo ciclo · painéis e acompanhamento
 
 1. **Publicado:** despesas pagas e a pagar, variação diária das ações e histórico da brapi ajustado ao plano (PR #139). Conferir as cotações e horários com sessão em produção.

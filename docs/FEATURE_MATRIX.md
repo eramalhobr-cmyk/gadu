@@ -199,6 +199,9 @@ Tudo o que dá para fazer tocando no app precisa dar para fazer pela conversa, f
 
 | Módulo | Ação na tela | Pela conversa | Como | Lacuna / motivo |
 |---|---|---|---|---|
+| Lembretes | concluir | sim | `lembrete_concluir` → cartão `lembrete_ok` com Desfazer (PR #142) | editar o texto só na tela |
+| Financeiro | conta paga com mês e valor, lançar fixos, confirmar gasto "a confirmar" | sim | `conta_paga`, `conta_lancar_fixos`, `gasto_confirmar` (PR #145), cartão e Desfazer | regras de classificação esperam a tabela `fin_regras` |
+| Investimentos | ver sinais de uma ação ou de um grupo | sim (só leitura) | bloco de sinais calculados na conversa (PR #143) | lista própria por voz espera migração |
 | Tarefas | criar | sim | `"tarefas"` (cria na hora; cartão com Desfazer desde o PR #42) | — |
 | Tarefas | concluir | sim | `tarefa_concluir` | — |
 | Tarefas | adiar (mudar prazo) | sim | `tarefa_adiar` | — |

@@ -1,5 +1,12 @@
 # GaDu · Changelog
 
+## 29/11/2026 · Onda 1 · 5 frentes em paralelo (Claude Code)
+- **Investimentos · Sinais (#143):** 21 papéis em três grupos: Acompanhados, IA (EUA) e Brasil. Dados do Yahoo Finance, com a brapi de reserva na B3. Quatro analistas (Tendência, Momento, Força relativa, Risco) dão Compra/Manter/Venda com motivos. Backtest walk-forward com custo de 0,1%, que mostra quando a regra perde de comprar e segurar. Rota `/api/investimentos/sinais` (`INVESTIMENTOS_SINAIS_ENABLED`) e perguntas na conversa. Só sinais de preço; a tela avisa que não é recomendação.
+- **Consumo de IA por pessoa (#141):** uso por tipo em Ajustes (`/api/usage/detalhe`) e painel do administrador (`/api/admin/consumo`). Só leitura.
+- **Lembretes (#142):** tela própria (`/api/lembretes`), apagar com Desfazer e ação `lembrete_concluir`.
+- **Financeiro pela conversa (#145):** conta paga com mês e valor, lançar fixos, gasto "a confirmar". Registro `fin_log` escrito e não aplicado, atrás de `FINANCE_LOG_ENABLED`.
+- **Design System etapa 2 (#146):** estilos inline estáticos viraram classes, 116 declarações CSS mortas removidas, `Field`/`FieldGroup` em 32 campos, teste contra regressão. Sem mudança visual (86 mil elementos comparados).
+
 ## Resumos do Hoje · desenvolvido
 
 - Gastos do dia a dia em até seis meses do ano corrente e os dois limites por categoria mais usados no mês.
