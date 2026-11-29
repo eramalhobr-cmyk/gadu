@@ -10,6 +10,7 @@ import { lerData, hojeSP, isoDia, ordinal } from "./finance/datas.ts";
 import { parseNumero } from "./goals/numero.ts";
 import { normalizarCategoria, normalizarMeio } from "./finance/lancamento.ts";
 import { parseValor } from "./finance/money.ts";
+import { mesNumero, resolverMes } from "./finance/mes-texto.ts";
 import { MAX_DEPENDENTES, calcularSalario } from "./finance/salario.ts";
 import type { Meio } from "./finance/types.ts";
 import { CATEGORIAS, MEDICOES, type Categoria, type Medicao } from "./goals/types.ts";
@@ -54,9 +55,16 @@ export type AcaoProposta =
   | { tipo: "tarefa_reabrir"; tarefa: string }
   | { tipo: "tarefa_editar"; tarefa: string; titulo: string | null; prioridade: 1 | 2 | 3 | null; prazo: string | null; projeto: string | null }
   | { tipo: "lembrete_cancelar"; lembrete: string }
+  | { tipo: "lembrete_concluir"; lembrete: string }
   | { tipo: "lembrete_adiar"; lembrete: string; quando: string }
-  | { tipo: "conta_paga"; conta: string }
-  | { tipo: "conta_desmarcar"; conta: string }
+  // Fase Conversa do Financeiro: mês opcional (sem mês = o atual); `valor` = o valor pago, quando a pessoa diz;
+  // `auto` = reconhecido por regra no servidor (src/lib/finance/conversa.ts), não pelo modelo: sem achar a conta, fica em silêncio.
+  | { tipo: "conta_paga"; conta: string; ano?: number; mes?: number; valor?: number; auto?: boolean }
+  | { tipo: "conta_desmarcar"; conta: string; ano?: number; mes?: number }
+  /** Lança no mês as contas fixas que ainda não têm valor, com o último valor de cada uma. `separado` = um cartão por conta. */
+  | { tipo: "conta_lancar_fixos"; ano?: number; mes?: number; itens?: string[]; exceto?: string[]; separado?: boolean; auto?: boolean }
+  /** Confirma um gasto "a confirmar" (src/lib/finance/a-confirmar.ts), com a categoria certa se a pessoa disser. */
+  | { tipo: "gasto_confirmar"; gasto: string; categoria: string | null }
   | { tipo: "conta_valor"; conta: string; valor: number; escopo: "mes" | "proximos" }
   | { tipo: "gasto_apagar"; gasto: string; valor: number | null; data: string | null }
   | { tipo: "gasto_editar"; gasto: string; de_valor: number | null; de_data: string | null; valor: number | null; categoria: string | null; descricao: string | null; meio: Meio | null; data: string | null }
@@ -82,17 +90,17 @@ export type AcaoProposta =
   | { tipo: "ajuste"; ajuste: Ajuste };
 
 /** Telas que a conversa abre (instantâneo, sem gravar nada). Admin e telas em desenvolvimento ficam de fora. */
-export const DESTINOS = ["hoje", "conversa", "tarefas", "agenda", "financeiro", "metas", "projetos", "memoria", "agentes", "ajustes", "modulos", "lista_compras", "compras", "filhos", "investimentos"] as const satisfies readonly ViewId[];
+export const DESTINOS = ["hoje", "conversa", "tarefas", "lembretes", "agenda", "financeiro", "metas", "projetos", "memoria", "agentes", "ajustes", "modulos", "lista_compras", "compras", "filhos", "investimentos"] as const satisfies readonly ViewId[];
 export type Destino = (typeof DESTINOS)[number];
-export const DESTINO_NOME: Record<Destino, string> = { hoje: "Hoje", conversa: "Conversa", tarefas: "Tarefas", agenda: "Agenda", financeiro: "Financeiro", metas: "Metas", projetos: "Projetos", memoria: "Memória", agentes: "Agentes", ajustes: "Configurações", modulos: "Mais", lista_compras: "Lista de compras", compras: "Compras", filhos: "Agenda de filhos", investimentos: "Investimentos" };
-const DESTINO_APELIDO: Record<string, Destino> = { inicio: "hoje", chat: "conversa", calendario: "agenda", financas: "financeiro", dinheiro: "financeiro", configuracoes: "ajustes", configuracao: "ajustes", mais: "modulos", listadecompras: "lista_compras", listacompras: "lista_compras", listademercado: "lista_compras", pedidos: "compras", entregas: "compras", meuspedidos: "compras", agendadefilhos: "filhos", agendadosfilhos: "filhos", criancas: "filhos", acoesdab3: "investimentos", bolsa: "investimentos" };
+export const DESTINO_NOME: Record<Destino, string> = { hoje: "Hoje", conversa: "Conversa", tarefas: "Tarefas", lembretes: "Lembretes", agenda: "Agenda", financeiro: "Financeiro", metas: "Metas", projetos: "Projetos", memoria: "Memória", agentes: "Agentes", ajustes: "Configurações", modulos: "Mais", lista_compras: "Lista de compras", compras: "Compras", filhos: "Agenda de filhos", investimentos: "Investimentos" };
+const DESTINO_APELIDO: Record<string, Destino> = { lembrete: "lembretes", meuslembretes: "lembretes", inicio: "hoje", chat: "conversa", calendario: "agenda", financas: "financeiro", dinheiro: "financeiro", configuracoes: "ajustes", configuracao: "ajustes", mais: "modulos", listadecompras: "lista_compras", listacompras: "lista_compras", listademercado: "lista_compras", pedidos: "compras", entregas: "compras", meuspedidos: "compras", agendadefilhos: "filhos", agendadosfilhos: "filhos", criancas: "filhos", acoesdab3: "investimentos", bolsa: "investimentos" };
 export function destinoDe(v: unknown): Destino | null {
   if (typeof v !== "string") return null;
   const k = v.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z]/g, "");
   return (DESTINOS as readonly string[]).includes(k) ? (k as Destino) : DESTINO_APELIDO[k] ?? null;
 }
 
-export const TIPOS = ["filhos_configurar", "filhos_troca", "filhos_troca_desfazer", "filhos_mudar", "filhos_mudanca_remover", "agente_apagar", "termo_bloquear", "termo_desbloquear", "lista_compra_adicionar", "lista_compra_marcar", "lista_compra_reabrir", "lista_compra_remover", "meta_criar", "meta_registrar", "meta_registro_apagar", "meta_concluir", "meta_pausar", "meta_retomar", "meta_arquivar", "meta_editar", "projeto_editar", "projeto_arquivar", "meta_marco", "meta_marco_concluir", "meta_tarefa", "meta_projeto", "meta_agenda", "tarefa_concluir", "tarefa_adiar", "tarefa_cancelar", "tarefa_reabrir", "tarefa_editar", "lembrete_cancelar", "lembrete_adiar", "conta_paga", "conta_desmarcar", "conta_valor", "gasto_apagar", "gasto_editar", "evento_editar", "evento_apagar", "memoria_aprovar", "memoria_recusar", "memoria_esquecer", "conta_criar", "receita_principal", "teto_definir", "percepcao", "peca3d_abrir", "peca3d_ajustar", "peca3d_criar", "nova_conversa", "conversa_abrir", "guia", "navegar", "projeto_criar", "agente_criar", "agente_editar", "salario_simular", "ajuste"] as const;
+export const TIPOS = ["filhos_configurar", "filhos_troca", "filhos_troca_desfazer", "filhos_mudar", "filhos_mudanca_remover", "agente_apagar", "termo_bloquear", "termo_desbloquear", "lista_compra_adicionar", "lista_compra_marcar", "lista_compra_reabrir", "lista_compra_remover", "meta_criar", "meta_registrar", "meta_registro_apagar", "meta_concluir", "meta_pausar", "meta_retomar", "meta_arquivar", "meta_editar", "projeto_editar", "projeto_arquivar", "meta_marco", "meta_marco_concluir", "meta_tarefa", "meta_projeto", "meta_agenda", "tarefa_concluir", "tarefa_adiar", "tarefa_cancelar", "tarefa_reabrir", "tarefa_editar", "lembrete_cancelar", "lembrete_concluir", "lembrete_adiar", "conta_paga", "conta_desmarcar", "conta_valor", "conta_lancar_fixos", "gasto_apagar", "gasto_confirmar", "gasto_editar", "evento_editar", "evento_apagar", "memoria_aprovar", "memoria_recusar", "memoria_esquecer", "conta_criar", "receita_principal", "teto_definir", "percepcao", "peca3d_abrir", "peca3d_ajustar", "peca3d_criar", "nova_conversa", "conversa_abrir", "guia", "navegar", "projeto_criar", "agente_criar", "agente_editar", "salario_simular", "ajuste"] as const;
 
 /** Instruções de agente: mantém as quebras de linha (até 2 seguidas), tira espaços sobrando. */
 const instr = (v: unknown): string | null => (typeof v === "string" ? v.replace(/\r/g, "").replace(/[ \t]+/g, " ").replace(/ ?\n ?/g, "\n").replace(/\n{3,}/g, "\n\n").trim().slice(0, 4000) : null);
@@ -126,6 +134,13 @@ function quandoFuturo(v: unknown, now: number): string | null {
 }
 
 const valorOuNulo = (v: unknown): number | null => { const n = parseValor(v); return n !== null && n > 0 ? n : null; };
+/** Mês dito ("mes": 11 ou "novembro", "ano" opcional): {ano, mes} juntos, ou nada (= o mês atual). */
+function mesDito(o: Record<string, unknown>, now: number): { ano: number; mes: number } | Record<string, never> {
+  const mes = mesNumero(o.mes);
+  if (!mes) return {};
+  const a = Number(o.ano);
+  return resolverMes(mes, Number.isInteger(a) && a >= 2000 && a <= 2100 ? a : null, hojeSP(now));
+}
 
 function validAjuste(o: Record<string, unknown>): Ajuste | null {
   const v = o.valor;
@@ -300,17 +315,26 @@ export function validAcao(raw: unknown, now = Date.now()): AcaoProposta | null {
       const lembrete = txt(o.lembrete, 300), quando = quandoFuturo(o.quando, now);
       return lembrete && quando ? { tipo: "lembrete_adiar", lembrete, quando } : null;
     }
-    case "lembrete_cancelar": {
+    case "lembrete_cancelar": case "lembrete_concluir": {
       const lembrete = txt(o.lembrete, 300);
-      return lembrete ? { tipo: "lembrete_cancelar", lembrete } : null;
+      return lembrete ? { tipo: o.tipo, lembrete } : null;
     }
     case "conta_paga": {
-      const conta = txt(o.conta, 80);
-      return conta ? { tipo: "conta_paga", conta } : null;
+      const conta = txt(o.conta, 80), valor = valorOuNulo(o.valor), ym = mesDito(o, now);
+      return conta ? { tipo: "conta_paga", conta, ...ym, ...(valor !== null ? { valor } : {}) } : null;
     }
     case "conta_desmarcar": {
       const conta = txt(o.conta, 80);
-      return conta ? { tipo: "conta_desmarcar", conta } : null;
+      return conta ? { tipo: "conta_desmarcar", conta, ...mesDito(o, now) } : null;
+    }
+    case "conta_lancar_fixos": {
+      const nomes = (v: unknown) => (Array.isArray(v) ? v.map((x) => txt(x, 80)).filter(Boolean).slice(0, 30) : []);
+      const itens = nomes(o.itens), exceto = nomes(o.exceto);
+      return { tipo: "conta_lancar_fixos", ...mesDito(o, now), ...(itens.length ? { itens } : {}), ...(exceto.length ? { exceto } : {}), ...(o.separado === true || o.separado === "true" ? { separado: true } : {}) };
+    }
+    case "gasto_confirmar": {
+      const gasto = txt(o.gasto, 120), cat = txt(o.categoria, 40);
+      return { tipo: "gasto_confirmar", gasto, categoria: cat ? normalizarCategoria(cat) : null };
     }
     case "conta_valor": {
       const conta = txt(o.conta, 80), valor = parseValor(o.valor);
@@ -512,17 +536,17 @@ export function acoesRules(): string {
   {"tipo":"meta_marco","meta":"...","titulo":"...","data":"AAAA-MM-DD"}; {"tipo":"meta_marco_concluir","meta":"...","marco":"..."}; {"tipo":"meta_tarefa","meta":"...","tarefa":"...","prazo":"AAAA-MM-DD"};
   {"tipo":"meta_projeto","meta":"...","projeto":"...","desligar":false} ("liga a meta de corrida ao projeto Saúde"; "desligar":true para tirar o vínculo; a meta e o projeto precisam existir);
   {"tipo":"meta_agenda","meta":"...","vezes":3,"periodo":"manha|tarde|noite","duracao":60,"semanas":4} ("reserva 3 manhãs por semana para a meta de corrida": vezes por semana de 1 a 7, periodo obrigatório, duracao em minutos (15 a 240, padrão 60) e semanas (1 a 6, padrão 4) são opcionais; você NÃO escolhe dias nem horários: o SERVIDOR escolhe, pula o que já está ocupado na agenda do Google e mostra no cartão; sem vezes ou sem período, pergunte);
-  {"tipo":"tarefa_concluir","tarefa":"..."}; {"tipo":"tarefa_adiar","tarefa":"...","prazo":"AAAA-MM-DD"}; {"tipo":"lembrete_cancelar","lembrete":"..."};
+  {"tipo":"tarefa_concluir","tarefa":"..."}; {"tipo":"tarefa_adiar","tarefa":"...","prazo":"AAAA-MM-DD"}; {"tipo":"lembrete_cancelar","lembrete":"..."} ("cancela/apaga o lembrete…"); {"tipo":"lembrete_concluir","lembrete":"..."} ("já liguei para o dentista, pode concluir o lembrete": marca como feito); lembrete NOVO vai em "lembretes", fora de "acoes";
   {"tipo":"tarefa_cancelar","tarefa":"..."} ("cancela/apaga a tarefa…"); {"tipo":"tarefa_reabrir","tarefa":"..."} (tarefa já feita ou cancelada que volta a ficar aberta);
   {"tipo":"tarefa_editar","tarefa":"nome atual","titulo":"novo título","prioridade":1,"prazo":"AAAA-MM-DD","projeto":"nome do projeto"} (só os campos que mudam; prioridade 1 alta, 2 normal, 3 baixa);
   {"tipo":"lembrete_adiar","lembrete":"...","quando":"AAAA-MM-DDTHH:MM:00-03:00"} ("me lembra daqui a 1 hora", "adia para amanhã às 9": calcule o novo horário a partir de agora, no horário de Brasília);
-  {"tipo":"conta_paga","conta":"luz"} ("paguei a luz", "a internet já foi paga": marca a conta do mês como paga);
-  {"tipo":"conta_desmarcar","conta":"luz"} ("a luz ainda não foi paga": volta a conta do mês para em aberto); {"tipo":"conta_valor","conta":"luz","valor":210.5,"escopo":"mes|proximos"} ("a luz veio 210,50 este mês"; "proximos" = deste mês até dezembro);
+  {"tipo":"conta_paga","conta":"luz","mes":11,"valor":210.5} ("paguei a luz", "a conta de internet de novembro já foi paga", "paguei a luz, veio 210,50": marca a conta fixa como paga; "mes" só se a pessoa disser o mês, "valor" só se disser quanto pagou; NUNCA vira gasto do dia a dia);
+  {"tipo":"conta_desmarcar","conta":"luz","mes":11} ("a luz ainda não foi paga": volta a conta para em aberto); {"tipo":"conta_lancar_fixos","mes":12,"exceto":["faxina"],"separado":false} ("lança os fixos de dezembro", "lança as contas fixas do mês que vem menos a faxina"; "itens":["luz","internet"] para lançar só essas; "separado":true se a pessoa quiser confirmar uma por uma): o SERVIDOR acha as contas fixas sem valor no mês e propõe o último valor de cada uma; você não escreve valores; {"tipo":"gasto_confirmar","gasto":"descrição ou vazio","categoria":"Mercado"} ("aquele gasto a confirmar era mercado", "confirma o gasto pendente": confirma um gasto marcado "a confirmar", com a categoria certa); {"tipo":"conta_valor","conta":"luz","valor":210.5,"escopo":"mes|proximos"} ("a luz veio 210,50 este mês"; "proximos" = deste mês até dezembro);
   {"tipo":"gasto_apagar","gasto":"mercado","valor":50,"data":"AAAA-MM-DD"} (apaga um gasto já lançado: nome ou categoria, e o valor ou a data se ajudarem a achar); {"tipo":"gasto_editar","gasto":"mercado","de_valor":50,"de_data":"AAAA-MM-DD","valor":55,"categoria":"Mercado","descricao":"...","meio":"pix","data":"AAAA-MM-DD"} (de_* só para achar o gasto; valor, categoria, descricao, meio e data são o que muda);
   {"tipo":"evento_editar","evento":"título atual","titulo":"novo título","inicio":"AAAA-MM-DDTHH:MM:00-03:00","fim":"AAAA-MM-DDTHH:MM:00-03:00","local":"..."} (só o que muda; sem "fim", a duração é mantida); {"tipo":"evento_apagar","evento":"título"} (eventos da agenda do Google);
   {"tipo":"memoria_aprovar","memoria":"palavras da memória pendente"} ou {"tipo":"memoria_aprovar","todas":true}; {"tipo":"memoria_recusar","memoria":"..."} (descarta uma memória pendente); {"tipo":"memoria_esquecer","memoria":"palavras do fato"} ("esquece que eu…": apaga uma memória aprovada; use as palavras da lista de memória);
   {"tipo":"percepcao","percepcao":"conflito|livre|atrasadas|email|cheio","decisao":"aceitar|ignorar"} ("pode passar as atrasadas para hoje", "ignora o aviso do e-mail", "reserva o foco na janela livre": só as percepções listadas em "Percepções de hoje"; "cheio" só dá para ignorar);
-  {"tipo":"conta_criar","contaTipo":"despesa|receita","nome":"Água","valor":90,"dia":10,"grupo":"Moradia","todoMes":true} ("cria uma conta de água de 90 reais todo dia 10", "adiciona minha receita de aluguel de 1500": valor, dia e grupo são opcionais; todoMes = o valor vale deste mês até dezembro); {"tipo":"receita_principal","receita":"nome da receita"} ("meu salário principal é o da empresa": define a receita principal do Financeiro, que o simulador de salário usa para salvar); {"tipo":"peca3d_ajustar","busca":"nome da peça ou vazio","pedido":"a mudança, como a pessoa disse"} ("deixa o suporte 2 mm mais alto", "arredonda as bordas da minha última peça": muda uma peça salva do 3D; a pessoa confirma e o 3D Studio faz o ajuste); {"tipo":"peca3d_criar","pedido":"a peça como a pessoa descreveu, com medidas"} ("cria no 3D um suporte de celular de 70 mm", "faz uma peça 3D de um gancho de parede": peça NOVA; a pessoa confirma e o 3D Studio gera; para mudar uma peça salva use peca3d_ajustar); {"tipo":"peca3d_abrir","busca":"nome da peça ou vazio"} ("abre a minha última peça", "abre o suporte de celular no 3D", "abre a peça do chaveiro" → busca "chaveiro": abre uma peça salva do 3D Studio, com confirmação; sem busca = a mais recente); {"tipo":"teto_definir","categoria":"Restaurantes","valor":800} ("põe um teto de 800 para restaurante", "meu limite de mercado é 1500 por mês"; "tira o teto de lazer" = valor null): teto mensal de gasto por categoria do dia a dia, com aviso a 80% e 100%; {"tipo":"nova_conversa"} ("começa uma conversa nova"); {"tipo":"conversa_abrir","busca":"assunto ou título"} ("abre a conversa sobre o condomínio", "volta naquela conversa da viagem": abre uma conversa anterior da pessoa, com confirmação); {"tipo":"guia"} ("me mostra o guia de novo", "como o GaDu funciona?": abre o guia de primeiro uso na hora, sem confirmação; não grava nada); {"tipo":"navegar","destino":"hoje|conversa|tarefas|agenda|financeiro|metas|projetos|memoria|agentes|ajustes|investimentos|mais"} ("abre o Financeiro", "vai para Metas", "mostra minhas tarefas": abre a tela na hora, sem confirmação; use só quando a pessoa pedir para ir ou abrir uma tela);
+  {"tipo":"conta_criar","contaTipo":"despesa|receita","nome":"Água","valor":90,"dia":10,"grupo":"Moradia","todoMes":true} ("cria uma conta de água de 90 reais todo dia 10", "adiciona minha receita de aluguel de 1500": valor, dia e grupo são opcionais; todoMes = o valor vale deste mês até dezembro); {"tipo":"receita_principal","receita":"nome da receita"} ("meu salário principal é o da empresa": define a receita principal do Financeiro, que o simulador de salário usa para salvar); {"tipo":"peca3d_ajustar","busca":"nome da peça ou vazio","pedido":"a mudança, como a pessoa disse"} ("deixa o suporte 2 mm mais alto", "arredonda as bordas da minha última peça": muda uma peça salva do 3D; a pessoa confirma e o 3D Studio faz o ajuste); {"tipo":"peca3d_criar","pedido":"a peça como a pessoa descreveu, com medidas"} ("cria no 3D um suporte de celular de 70 mm", "faz uma peça 3D de um gancho de parede": peça NOVA; a pessoa confirma e o 3D Studio gera; para mudar uma peça salva use peca3d_ajustar); {"tipo":"peca3d_abrir","busca":"nome da peça ou vazio"} ("abre a minha última peça", "abre o suporte de celular no 3D", "abre a peça do chaveiro" → busca "chaveiro": abre uma peça salva do 3D Studio, com confirmação; sem busca = a mais recente); {"tipo":"teto_definir","categoria":"Restaurantes","valor":800} ("põe um teto de 800 para restaurante", "meu limite de mercado é 1500 por mês"; "tira o teto de lazer" = valor null): teto mensal de gasto por categoria do dia a dia, com aviso a 80% e 100%; {"tipo":"nova_conversa"} ("começa uma conversa nova"); {"tipo":"conversa_abrir","busca":"assunto ou título"} ("abre a conversa sobre o condomínio", "volta naquela conversa da viagem": abre uma conversa anterior da pessoa, com confirmação); {"tipo":"guia"} ("me mostra o guia de novo", "como o GaDu funciona?": abre o guia de primeiro uso na hora, sem confirmação; não grava nada); {"tipo":"navegar","destino":"hoje|conversa|tarefas|lembretes|agenda|financeiro|metas|projetos|memoria|agentes|ajustes|investimentos|mais"} ("abre o Financeiro", "vai para Metas", "mostra minhas tarefas": abre a tela na hora, sem confirmação; use só quando a pessoa pedir para ir ou abrir uma tela);
   {"tipo":"projeto_criar","nome":"...","objetivo":"..."}; {"tipo":"agente_criar","nome":"Mentor de estudos","area":"Estudos","instrucoes":"como o agente deve pensar e falar"} ("cria um agente para me ajudar com as finanças da casa": nome até 60 letras; area opcional entre Pessoal, Preferências, Saúde, Finanças, Estudos, Família, Projetos, Trabalho; escreva instruções curtas e claras na voz da pessoa); {"tipo":"agente_apagar","agente":"nome"} ("apaga o agente de estudos": a conversa e a memória do agente somem; o cartão pede confirmação); {"tipo":"agente_editar","agente":"nome atual","nome":"novo nome","area":"...","instrucoes":"texto novo que SUBSTITUI o anterior","ativo":true|false,"liberar":["email"],"bloquear":["financas"],"teto":5} ("muda as instruções do agente Mentor para ser mais direto", "desativa o agente de estudos", "tira o acesso do Mentor às finanças", "limita o agente de estudos a 5 dólares por mês": só o que muda; ferramentas entre ${FERRAMENTAS.join(", ")} — "acoes" = propor ações; teto em US$ por mês até ${TETO_MAX_USD}, 0 = sem teto próprio);
   {"tipo":"salario_simular","bruto":8000,"dependentes":0,"salvar":false,"outrasDeducoes":500,"beneficios":800} ("quanto fica líquido um salário de 8 mil?", "e com 2 dependentes?"; "outrasDeducoes" e "beneficios" são opcionais e só entram se a pessoa disser ("descontando 500 de previdência", "com 800 de benefícios"); na dúvida, omita: o SERVIDOR calcula INSS e imposto de renda e mostra o cartão com o passo a passo; você NUNCA calcula nem escreve valores de INSS, imposto ou líquido: diga só que o cartão tem o cálculo, ou repita os números do bloco "Cálculo do salário" se ele estiver no contexto. "salvar":true só quando a pessoa pedir para guardar o líquido como o salário deste mês: vira um cartão de confirmação);
   {"tipo":"ajuste","opcao":"texto","valor":"100|115|130"} (letra normal, grande, maior), {"tipo":"ajuste","opcao":"maos_livres|respostas_curtas|voz|envio_automatico|transcricao_nuvem|voz_natural","valor":true|false} (envio_automatico: "envia sozinho o que eu falar"; transcricao_nuvem: "liga a transcrição na nuvem"; voz_natural: "liga a voz natural"; ambas usam o orçamento de IA), {"tipo":"ajuste","opcao":"tema","valor":"dark|light"} ("muda para o tema escuro", "volta para o tema claro"; o claro é o padrão), {"tipo":"ajuste","opcao":"velocidade","valor":0.7 a 1.6|"normal"|"mais_devagar"|"mais_rapido"} ("fala mais devagar", "fala mais rápido", "volta a velocidade normal"), {"tipo":"ajuste","opcao":"voz_trocar","valor":"proxima"} ("troca a voz", "usa outra voz": passa para a próxima voz em português do aparelho).

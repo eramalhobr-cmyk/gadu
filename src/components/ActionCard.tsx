@@ -1,6 +1,7 @@
 "use client";
 import { LISTA_COMPRAS_ATUALIZADA } from "@/lib/lista-compras/types";
 import { AGENDA_FILHOS_ATUALIZADA } from "@/lib/filhos/carregar";
+import { LEMBRETES_ATUALIZADOS } from "@/lib/lembretes";
 import { MSG, RETRY_LABEL } from "@/lib/errors";
 import { describe, type ChatAction } from "@/lib/chat-actions";
 import type { ViewId } from "@/lib/modules";
@@ -23,8 +24,17 @@ export async function runAction(a: ChatAction): Promise<Result> {
   const prep = await capture(a);
   const r = await execute(a);
   if (r.ok && prep) { const undo = prep(r); if (undo) r.undo = undo; }
+  if (r.ok && LEMBRETE_KINDS.has(a.kind)) {
+    atualizaLembretes();
+    const u = r.undo;
+    if (u) r.undo = async () => { const x = await u(); if (x.ok) atualizaLembretes(); return x; };
+  }
   return r;
 }
+
+/** A tela de Lembretes, se estiver aberta, recarrega depois de uma ação da conversa (ou do Desfazer dela). */
+const LEMBRETE_KINDS = new Set<ChatAction["kind"]>(["lembrete", "lembrete_adiar", "lembrete_off", "lembrete_ok"]);
+const atualizaLembretes = () => window.dispatchEvent(new Event(LEMBRETES_ATUALIZADOS));
 
 type Prep = (r: Result) => (() => Promise<Result>) | undefined;
 const back = async (p: PromiseLike<{ error: unknown }>, fail = MSG.undo): Promise<Result> => { const { error } = await p; return error ? { ok: false, msg: fail } : { ok: true }; };
@@ -97,7 +107,7 @@ async function capture(a: ChatAction): Promise<Prep | null> {
         if (!data) return null;
         return () => () => back(db.from("tasks").update(data).eq("id", a.id));
       }
-      case "lembrete_adiar": case "lembrete_off": {
+      case "lembrete_adiar": case "lembrete_off": case "lembrete_ok": {
         const { data } = await db.from("reminders").select("due_at, status, sent_at").eq("id", a.id).maybeSingle();
         if (!data) return null;
         return () => () => back(db.from("reminders").update(data).eq("id", a.id));
@@ -108,7 +118,19 @@ async function capture(a: ChatAction): Promise<Prep | null> {
         if (!data) return null;
         return () => () => back(db.from("projects").update({ status: data.status }).eq("id", a.id));
       }
-      case "conta_paga": return () => () => backApi(put(`/api/finance/itens/${a.itemId}/mes`, { ano: a.ano, mes: a.mes, pago: false }));
+      // Sem mudança de valor: volta para em aberto. Valor mudado: volta o valor de antes. Mês que não tinha valor: tira do mês.
+      case "conta_paga": return () => () => backApi(put(`/api/finance/itens/${a.itemId}/mes`, a.antes === undefined ? { ano: a.ano, mes: a.mes, pago: false, origem: "conversa" }
+        : a.antes === null ? { ano: a.ano, mes: a.mes, valor: 0, origem: "conversa" } : { ano: a.ano, mes: a.mes, valor: a.antes, pago: false, origem: "conversa" }));
+      // Contas fixas: os ids lançados voltam em r.id (JSON); Desfazer tira do mês só essas.
+      case "fixos_lancar": return (r) => {
+        if (!r.id) return undefined;
+        const feitos = JSON.parse(r.id) as string[];
+        return async () => {
+          for (const id of feitos) { const res = await backApi(put(`/api/finance/itens/${id}/mes`, { ano: a.ano, mes: a.mes, valor: 0, origem: "conversa" })); if (!res.ok) return res; }
+          return { ok: true };
+        };
+      };
+      case "gasto_confirmar": return () => () => backApi(patch(`/api/finance/gastos/${a.id}`, { categoria: a.categoriaAntes, descricao: a.descricaoAntes }));
       case "conta_desmarcar": return () => () => backApi(put(`/api/finance/itens/${a.itemId}/mes`, { ano: a.ano, mes: a.mes, pago: true }));
       case "salario": return a.salvar ? (() => { const s = a.salvar; return () => () => backApi(put(`/api/finance/itens/${s.itemId}/mes`, { ano: s.ano, mes: s.mes, valor: s.antes ?? 0, escopo: "mes" })); })() : null;
       case "meta_projeto": return () => () => backApi(a.desligar
@@ -333,6 +355,7 @@ async function execute(a: ChatAction): Promise<Result> {
     // Adiar: volta para "pendente" (se já tinha avisado) e o servidor avisa de novo no novo horário.
     if (a.kind === "lembrete_adiar") return saved(await supabaseBrowser().from("reminders").update({ due_at: a.novoDueAt, status: "pending", sent_at: null }).eq("id", a.id).in("status", ["pending", "sent"]).select("id"));
     if (a.kind === "lembrete_off") return saved(await supabaseBrowser().from("reminders").update({ status: "cancelled" }).eq("id", a.id).select("id"));
+    if (a.kind === "lembrete_ok") return saved(await supabaseBrowser().from("reminders").update({ status: "done" }).eq("id", a.id).in("status", ["pending", "sent"]).select("id"));
     if (a.kind === "teto") return api(a.valor === null
       ? await fetch(`/api/finance/tetos?categoria=${encodeURIComponent(a.categoria)}`, { method: "DELETE" })
       : await put("/api/finance/tetos", { categoria: a.categoria, valor: a.valor }), "Não consegui salvar o teto.");
@@ -344,7 +367,18 @@ async function execute(a: ChatAction): Promise<Result> {
       return { ok: true, ...(typeof j.item?.id === "string" ? { id: j.item.id } : {}) };
     }
     if (a.kind === "receita_principal") return api(await put("/api/finance/config", { receita_principal_id: a.itemId }), "Não consegui definir a receita principal.");
-    if (a.kind === "conta_paga") return api(await fetch(`/api/finance/itens/${a.itemId}/mes`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ ano: a.ano, mes: a.mes, pago: true }) }), "Não consegui marcar a conta.");
+    if (a.kind === "conta_paga") return api(await put(`/api/finance/itens/${a.itemId}/mes`, { ano: a.ano, mes: a.mes, pago: true, origem: "conversa", ...(a.antes !== undefined ? { valor: a.valor } : {}) }), "Não consegui marcar a conta.");
+    if (a.kind === "fixos_lancar") {
+      // Um item por vez (a mesma rota da tela). Se um falhar, para e diz quantos já entraram.
+      const feitos: string[] = [];
+      for (const i of a.itens) {
+        const result = await api(await put(`/api/finance/itens/${i.itemId}/mes`, { ano: a.ano, mes: a.mes, valor: i.valor, escopo: "mes", origem: "conversa" }), "Não consegui lançar todas as contas.");
+        if (!result.ok) return feitos.length ? { ...result, msg: `${result.msg ?? ""} ${feitos.length} de ${a.itens.length} já foram lançadas.`.trim() } : result;
+        feitos.push(i.itemId);
+      }
+      return { ok: true, id: JSON.stringify(feitos) };
+    }
+    if (a.kind === "gasto_confirmar") return api(await patch(`/api/finance/gastos/${a.id}`, { categoria: a.categoria, descricao: a.descricao }), "Não consegui confirmar o gasto.");
     if (a.kind === "conta_desmarcar") return api(await fetch(`/api/finance/itens/${a.itemId}/mes`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ ano: a.ano, mes: a.mes, pago: false }) }), "Não consegui desmarcar a conta.");
     if (a.kind === "salario" && a.salvar) return api(await fetch(`/api/finance/itens/${a.salvar.itemId}/mes`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ ano: a.salvar.ano, mes: a.salvar.mes, valor: a.calc.liquido, escopo: "mes" }) }), "Não consegui salvar o salário.");
     if (a.kind === "conta_valor") return api(await fetch(`/api/finance/itens/${a.itemId}/mes`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ ano: a.ano, mes: a.mes, valor: a.valor, escopo: a.escopo }) }), "Não consegui mudar o valor.");
@@ -390,6 +424,7 @@ function saved(r: { error: unknown; data: unknown[] | null }): Result {
 export async function undoAction(a: ChatAction): Promise<Result> {
   if (a.kind === "lembrete") {
     const { error } = await supabaseBrowser().from("reminders").delete().eq("id", a.id);
+    if (!error) atualizaLembretes();
     return error ? { ok: false, msg: "Não consegui apagar. Tente de novo." } : { ok: true };
   }
   if (a.kind === "tarefa_criada") {

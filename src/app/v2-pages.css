@@ -381,6 +381,7 @@ button.pj-card:hover { border-color: color-mix(in srgb, var(--c) 55%, transparen
 .fin-row.sub { padding-left: var(--s-6); }
 .fin-row .grow { flex: 1; min-width: 0; }
 .fin-row .t { display: block; overflow-wrap: anywhere; }
+.fin-pend { font-style: normal; font-size: var(--fs-sm); color: var(--amb); }
 .fin-row .s { display: block; color: var(--ink-3); font-size: var(--fs-sm); }
 .fin-row.paid .t { color: var(--ink-3); text-decoration: line-through; }
 .fin-val { min-height: var(--touch); padding: 0 var(--s-2); border: 0; background: none; color: var(--ink); border-radius: var(--r-md); }

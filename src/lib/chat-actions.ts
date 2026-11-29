@@ -10,6 +10,8 @@ import { FERRAMENTA_NOME, type Ferramenta } from "./agentes/ferramentas.ts";
 import type { Categoria, Medicao } from "./goals/types.ts";
 import { SALARIO_ANO, type Salario } from "./finance/salario.ts";
 import { resumoSalario } from "./finance/salario-texto.ts";
+import { totalFixos } from "./finance/fixos.ts";
+import { hojeSP } from "./finance/datas.ts";
 import { confirmQuestion, spokenDay, spokenMoney, spokenTime, type ConfirmItem } from "./voice-confirm.ts";
 
 export type GastoDraft = { valor: number; categoria: string; descricao: string; meio: Meio; data: string };
@@ -58,8 +60,14 @@ export type ChatAction =
   | { kind: "tarefa_reabrir"; id: number; titulo: string }
   | { kind: "tarefa_editar"; id: number; titulo: string; mudancas: TarefaMudancas }
   | { kind: "lembrete_off"; id: number; text: string; dueAt: string }
+  | { kind: "lembrete_ok"; id: number; text: string; dueAt: string }
   | { kind: "lembrete_adiar"; id: number; text: string; dueAt: string; novoDueAt: string }
-  | { kind: "conta_paga"; itemId: string; nome: string; valor: number; ano: number; mes: number }
+  /** `antes`: ausente = só marca paga; número = o valor do mês muda de `antes` para `valor`; null = o mês ainda não tinha valor (é lançado já pago). */
+  | { kind: "conta_paga"; itemId: string; nome: string; valor: number; ano: number; mes: number; antes?: number | null }
+  /** Contas fixas lançadas no mês (em aberto), com o último valor de cada uma. Desfazer tira do mês só as que este cartão lançou. */
+  | { kind: "fixos_lancar"; ano: number; mes: number; itens: { itemId: string; nome: string; valor: number }[]; jaLancados: number }
+  /** Gasto "a confirmar": tira a marca da descrição e, se dita, troca a categoria. */
+  | { kind: "gasto_confirmar"; id: string; valor: number; data: string; descricao: string; descricaoAntes: string; categoria: string; categoriaAntes: string }
   | { kind: "conta_desmarcar"; itemId: string; nome: string; valor: number; ano: number; mes: number }
   | { kind: "conta_valor"; itemId: string; nome: string; antes: number; valor: number; escopo: "mes" | "proximos"; ano: number; mes: number }
   | { kind: "gasto_apagar"; id: string; valor: number; categoria: string; descricao: string; data: string }
@@ -85,6 +93,8 @@ export type ChatAction =
   | { kind: "projeto"; nome: string; objetivo: string | null }
   | { kind: "ajuste"; ajuste: Ajuste };
 
+const anoSP = (d: Date) => hojeSP(d.getTime()).ano;
+const mesSP = (d: Date) => hojeSP(d.getTime()).mes;
 /** Texto curto para o cartão e para a fala: uma linha, sem quebras. */
 function resumo(t: string, max = 140): string {
   const s = t.replace(/\s+/g, " ").trim();
@@ -140,7 +150,7 @@ export type ActionView = {
   applied: boolean;
   /** Cartão só de informação (resultado de um cálculo): sem Confirmar, sem Descartar e sem Desfazer; não entra na confirmação falada. */
   info?: boolean;
-  open?: { label: string; view: "financeiro" | "metas" | "agenda" | "hoje" | "tarefas" | "projetos" | "ajustes" | "memoria" | "agentes" | "lista_compras" | "filhos" };
+  open?: { label: string; view: "financeiro" | "metas" | "agenda" | "hoje" | "tarefas" | "projetos" | "ajustes" | "memoria" | "agentes" | "lista_compras" | "filhos" | "lembretes" };
 };
 
 const TZ = "America/Sao_Paulo";
@@ -237,7 +247,7 @@ export function describe(a: ChatAction, now = new Date()): ActionView {
       return {
         icon: "bell", proposed: "Lembrete criado", done: "Lembrete criado", undone: "Lembrete apagado",
         title: a.text, detail: whenLabel(a.dueAt, now),
-        confirm: "", busy: "Apagando…", applied: true, open: { label: "Ver no Hoje", view: "hoje" },
+        confirm: "", busy: "Apagando…", applied: true, open: { label: "Ver lembretes", view: "lembretes" },
       };
     case "meta_nova": {
       const alvo = a.medicao === "numerica" && a.alvo !== null ? `${fmtNum(a.inicial)} → ${fmtNum(a.alvo)}${a.unidade ? ` ${a.unidade}` : ""}` : a.medicao === "percentual" ? "0 a 100%" : a.medicao === "marcos" ? `${a.marcos.length} ${a.marcos.length === 1 ? "marco" : "marcos"}` : "por tarefas";
@@ -296,11 +306,24 @@ export function describe(a: ChatAction, now = new Date()): ActionView {
     case "tarefa_editar":
       return { icon: "check", proposed: "Mudar tarefa?", done: "Tarefa mudada", undone: "Descartado", title: a.titulo, detail: mudancasTexto(a.mudancas), confirm: "Mudar", busy: "Salvando…", applied: false, open: { label: "Ver Tarefas", view: "tarefas" } };
     case "lembrete_adiar":
-      return { icon: "bell", proposed: "Adiar lembrete?", done: "Lembrete adiado", undone: "Descartado", title: a.text, detail: `Novo horário: ${whenLabel(a.novoDueAt, now)}`, confirm: "Adiar", busy: "Salvando…", applied: false, open: { label: "Ver no Hoje", view: "hoje" } };
+      return { icon: "bell", proposed: "Adiar lembrete?", done: "Lembrete adiado", undone: "Descartado", title: a.text, detail: `Novo horário: ${whenLabel(a.novoDueAt, now)}`, confirm: "Adiar", busy: "Salvando…", applied: false, open: { label: "Ver lembretes", view: "lembretes" } };
     case "lembrete_off":
-      return { icon: "bell", proposed: "Cancelar lembrete?", done: "Lembrete cancelado", undone: "Descartado", title: a.text, detail: whenLabel(a.dueAt, now), confirm: "Cancelar lembrete", busy: "Salvando…", applied: false, open: { label: "Ver no Hoje", view: "hoje" } };
-    case "conta_paga":
-      return { icon: "coin", proposed: "Marcar conta como paga?", done: "Conta paga", undone: "Descartado", title: a.nome, detail: `${formatBRL(a.valor)} · ${String(a.mes).padStart(2, "0")}/${a.ano}`, confirm: "Marcar paga", busy: "Salvando…", applied: false, open: { label: "Ver no Financeiro", view: "financeiro" } };
+      return { icon: "bell", proposed: "Cancelar lembrete?", done: "Lembrete cancelado", undone: "Descartado", title: a.text, detail: whenLabel(a.dueAt, now), confirm: "Cancelar lembrete", busy: "Salvando…", applied: false, open: { label: "Ver lembretes", view: "lembretes" } };
+    case "lembrete_ok":
+      return { icon: "bell", proposed: "Concluir lembrete?", done: "Lembrete concluído", undone: "Descartado", title: a.text, detail: whenLabel(a.dueAt, now), confirm: "Concluir", busy: "Salvando…", applied: false, open: { label: "Ver lembretes", view: "lembretes" } };
+    case "conta_paga": {
+      const quando = `${String(a.mes).padStart(2, "0")}/${a.ano}`;
+      const valor = a.antes === undefined ? formatBRL(a.valor) : a.antes === null ? `${formatBRL(a.valor)} (lança o valor no mês)` : `${formatBRL(a.antes)} → ${formatBRL(a.valor)}`;
+      return { icon: "coin", proposed: "Marcar conta como paga?", done: "Conta paga", undone: "Descartado", title: a.nome, detail: `${valor} · ${quando}`, confirm: "Marcar paga", busy: "Salvando…", applied: false, open: { label: "Ver no Financeiro", view: "financeiro" } };
+    }
+    case "fixos_lancar": {
+      const n = a.itens.length;
+      const lista = resumo(a.itens.map((i) => `${i.nome} ${formatBRL(i.valor)}`).join(" · "), 160);
+      const ja = a.jaLancados ? ` · ${a.jaLancados} já ${a.jaLancados === 1 ? "estava lançada" : "estavam lançadas"}` : "";
+      return { icon: "coin", proposed: n === 1 ? "Lançar conta fixa?" : `Lançar ${n} contas fixas?`, done: n === 1 ? "Conta lançada" : "Contas lançadas", undone: "Descartado", title: lista, detail: `${n > 1 ? `Total ${formatBRL(totalFixos(a.itens))} · ` : ""}${MESES[a.mes - 1]} de ${a.ano} · em aberto${ja}`, confirm: n === 1 ? "Lançar" : "Lançar todas", busy: "Lançando…", applied: false, open: { label: "Ver no Financeiro", view: "financeiro" } };
+    }
+    case "gasto_confirmar":
+      return { icon: "coin", proposed: "Confirmar gasto?", done: "Gasto confirmado", undone: "Descartado", title: `${formatBRL(a.valor)} · ${a.descricao || a.categoria}`, detail: `${dmy(a.data)} · ${a.categoria !== a.categoriaAntes ? `${a.categoriaAntes} → ${a.categoria}` : a.categoria} · sai de "a confirmar"`, confirm: "Confirmar", busy: "Salvando…", applied: false, open: { label: "Ver no Financeiro", view: "financeiro" } };
     case "conta_desmarcar":
       return { icon: "coin", proposed: "Desmarcar conta paga?", done: "Conta em aberto", undone: "Descartado", title: a.nome, detail: `${formatBRL(a.valor)} · ${String(a.mes).padStart(2, "0")}/${a.ano} · volta para em aberto`, confirm: "Desmarcar", busy: "Salvando…", applied: false, open: { label: "Ver no Financeiro", view: "financeiro" } };
     case "conta_valor":
@@ -451,7 +474,18 @@ export function actionQuestion(a: ChatAction, now = new Date()): string {
     case "tarefa_editar": return `Na tarefa ${a.titulo}, mudo ${mudancasFalada(a.mudancas, now)}?`;
     case "lembrete_adiar": return `Adio o lembrete ${a.text} para ${whenLabel(a.novoDueAt, now)}?`;
     case "lembrete_off": return `Cancelo o lembrete ${a.text}?`;
-    case "conta_paga": return `Marco a conta ${a.nome}, de ${spokenMoney(a.valor)}, como paga?`;
+    case "lembrete_ok": return `Marco o lembrete ${a.text} como feito?`;
+    case "conta_paga": {
+      const doMes = a.ano === anoSP(now) && a.mes === mesSP(now) ? "" : ` de ${MESES[a.mes - 1]}${a.ano === anoSP(now) ? "" : ` de ${a.ano}`}`;
+      return `Marco a conta ${a.nome}${doMes}, de ${spokenMoney(a.valor)}, como paga?`;
+    }
+    case "fixos_lancar": {
+      const n = a.itens.length;
+      if (n === 1) return `Lanço a conta ${a.itens[0].nome}, de ${spokenMoney(a.itens[0].valor)}, em ${MESES[a.mes - 1]} de ${a.ano}?`;
+      const nomes = a.itens.slice(0, 4).map((i) => i.nome);
+      return `Lanço ${n} contas fixas em ${MESES[a.mes - 1]} de ${a.ano}, somando ${spokenMoney(totalFixos(a.itens))}: ${nomes.join(", ")}${n > 4 ? ` e mais ${n - 4}` : ""}?`;
+    }
+    case "gasto_confirmar": return `Confirmo o gasto de ${spokenMoney(a.valor)}, ${a.descricao || a.categoriaAntes}, como ${a.categoria}?`;
     case "conta_desmarcar": return `Volto a conta ${a.nome} para em aberto?`;
     case "conta_valor": return `Mudo a conta ${a.nome} para ${spokenMoney(a.valor)}${a.escopo === "proximos" ? ", deste mês até dezembro" : " neste mês"}?`;
     case "gasto_apagar": return `Apago o gasto de ${spokenMoney(a.valor)}, ${a.descricao || a.categoria}? Não dá para desfazer.`;

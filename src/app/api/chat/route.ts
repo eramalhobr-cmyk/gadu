@@ -46,6 +46,7 @@ import { comprasEnabled } from "@/lib/compras/flag";
 import { agendaFilhosEnabled } from "@/lib/filhos/flag";
 import { blocoFilhos, pedeFilhos } from "@/lib/filhos/agenda";
 import { blocoCompras, diaSP, pedeCompras, SITUACAO_TEXTO } from "@/lib/compras/pedidos";
+import { completarAcoesFinanceiras, pedidoFinanceiro } from "@/lib/finance/conversa";
 import { blocoSalario, calcularPedido, pedeSalvarSalario, pedidoSalario, resumoSalario } from "@/lib/finance/salario-texto";
 import { hojeSP, isoDia } from "@/lib/finance/datas";
 import type { GastoProposta } from "@/lib/finance/lancamento";
@@ -360,6 +361,8 @@ export async function POST(request: Request) {
         // Simulador de salário: o servidor calcula (salario.ts) e o resultado entra no contexto; o modelo só repete os números.
         const salarioPedido = financeEnabled() && pode(agente, "financas") ? pedidoSalario(message) : null;
         const salarioBlock = salarioPedido ? blocoSalario(salarioPedido) ?? "" : "";
+        // Fase Conversa do Financeiro ("paguei a luz", "lança os fixos de dezembro"): reconhecido por regra; vira ação com cartão, nunca gasto.
+        const finConversa = financeEnabled() && pode(agente, "financas") ? pedidoFinanceiro(message) : null;
         let pesquisaBlock = "";
         if (pode(agente, "financas") && pedePesquisaInvestimentos(message)) {
           const token = process.env.BRAPI_TOKEN;
@@ -476,7 +479,7 @@ export async function POST(request: Request) {
         if (okEvents.length) send({ t: "events", items: okEvents });
         // Gastos: só propostas (nada é gravado aqui). Só quando a mensagem tinha a intenção de lançar e Finanças está ligado.
         // Descrição com termo bloqueado ou dado sensível é descartada; o valor e a categoria seguem.
-        if (finIntent?.kind === "gasto" && gastoProposals.length) {
+        if (finIntent?.kind === "gasto" && gastoProposals.length && !finConversa) {
           send({ t: "gastos", items: gastoProposals.map((g) => (isSensitive(g.descricao) || blockedTerm(g.descricao, blocked) ? { ...g, descricao: "" } : g)) });
         }
         // Metas: só propostas (nada é gravado aqui). A etiqueta vira o id real NO SERVIDOR, só entre as metas que a pessoa pode atualizar por aqui.
@@ -500,6 +503,7 @@ export async function POST(request: Request) {
           const base = { tipo: "salario_simular" as const, bruto: salarioPedido.bruto, dependentes: salarioPedido.dependentes, ...(salarioPedido.outrasDeducoes ? { outrasDeducoes: salarioPedido.outrasDeducoes } : {}), ...(salarioPedido.beneficios ? { beneficios: salarioPedido.beneficios } : {}) };
           acoesOk = [...acoesOk.filter((a) => a.tipo !== "salario_simular"), { ...base, salvar: dele?.tipo === "salario_simular" ? dele.salvar : false }];
         }
+        acoesOk = acoesPermitidas(agente, completarAcoesFinanceiras(acoesOk, finConversa));
         if (acoesOk.length) {
           const { actions, misses } = await resolveAcoes(supabase, user.id, acoesOk, {
             listaCompras: listaComprasEnabled(), agendaFilhos: agendaFilhosEnabled(), goals: goalsEnabled(), finance: financeEnabled(), modeling3d: modeling3dEnabled(),

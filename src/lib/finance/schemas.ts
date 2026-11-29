@@ -77,6 +77,8 @@ export const ItemMesBody = z.object({
   via_reserva: z.boolean().optional(),
   nota: z.string().trim().max(300).nullable().optional(),
   escopo: z.enum(["mes", "proximos"]).default("mes"),
+  /** Por onde veio a mudança, só para o registro (fin_log). Não muda nada no mês. */
+  origem: z.enum(["tela", "conversa"]).default("tela"),
 }).refine((b) => b.valor !== undefined || b.pago !== undefined || b.via_reserva !== undefined || b.nota !== undefined, { message: "nada para alterar" });
 
 export const ConfigBody = z.object({
