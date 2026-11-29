@@ -17,7 +17,10 @@ import type { CalEvent } from "./google-format.ts";
 import type { SessionDb } from "./core/types.ts";
 import { hojeSP, isoDia } from "./finance/datas.ts";
 import { calcularSalario } from "./finance/salario.ts";
-import { GASTO_COLS, loadMes, toGasto } from "./finance/load.ts";
+import { GASTO_COLS, ITEM_COLS as ITEM_COLS_FIN, MES_COLS, loadMes, toGasto, toItem, toItemMes } from "./finance/load.ts";
+import { proporFixos, ultimoValor, type FixoProposto } from "./finance/fixos.ts";
+import { nomeMes } from "./finance/mes-texto.ts";
+import { pendentesAConfirmar, semMarca } from "./finance/a-confirmar.ts";
 import type { Gasto } from "./finance/types.ts";
 import type { Agregacao, Medicao } from "./goals/types.ts";
 import { planejarAgenda } from "./goals/agenda.ts";
@@ -120,6 +123,15 @@ export async function resolveAcoes(db: SessionDb, userId: string, acoes: AcaoPro
     const g = varios ? null : nome ? matchByName(cand, label, nome) : cand.length === 1 ? cand[0] : null;
     if (!g) misses.push(cand.length > 1 || (nome && !cand.length) ? (cand.length > 1 ? "Achei mais de um gasto assim. Diga o valor e o dia." : `Não achei o gasto "${nome}".`) : "Não achei esse gasto. Diga o nome, o valor ou o dia.");
     return g;
+  };
+  // Fase Conversa: cadastro e valores do ano do mês-alvo e do anterior (para o último valor de cada conta fixa).
+  const contasAno = async (ano: number) => {
+    const [it, ms] = await Promise.all([
+      db.from("fin_itens").select(ITEM_COLS_FIN).eq("user_id", userId).limit(1000),
+      db.from("fin_item_meses").select(MES_COLS).eq("user_id", userId).in("ano", [ano - 1, ano]).limit(10000),
+    ]);
+    if (it.error || ms.error) throw new Error("fin_leitura");
+    return { itens: ((it.data ?? []) as Record<string, unknown>[]).map(toItem), meses: ((ms.data ?? []) as Record<string, unknown>[]).map(toItemMes) };
   };
   const contasDoMes = async () => {
     const hoje = hojeSP(now);
@@ -372,22 +384,85 @@ export async function resolveAcoes(db: SessionDb, userId: string, acoes: AcaoPro
           else misses.push(`Não achei o lembrete "${a.lembrete}".`);
           break;
         }
-        case "conta_paga": case "conta_desmarcar": case "conta_valor": {
+        case "conta_valor": {
           if (!opts.finance) break;
           const { hoje, doMes, contas } = await contasDoMes();
           const c = matchByName(contas, (x) => x.nome, a.conta);
           if (!c) { misses.push(`Não achei a conta "${a.conta}" neste mês. Confira o nome em Financeiro.`); break; }
           const m = doMes.get(c.id)!;
-          if (a.tipo === "conta_paga") {
-            if (m.pago) { misses.push(`A conta "${c.nome}" já está marcada como paga neste mês.`); break; }
-            actions.push({ kind: "conta_paga", itemId: c.id, nome: c.nome, valor: m.valor, ano: hoje.ano, mes: hoje.mes });
-          } else if (a.tipo === "conta_desmarcar") {
-            if (!m.pago) { misses.push(`A conta "${c.nome}" já está em aberto neste mês.`); break; }
-            actions.push({ kind: "conta_desmarcar", itemId: c.id, nome: c.nome, valor: m.valor, ano: hoje.ano, mes: hoje.mes });
-          } else {
-            if (Math.abs(m.valor - a.valor) < 0.005) { misses.push(`A conta "${c.nome}" já está com esse valor neste mês.`); break; }
-            actions.push({ kind: "conta_valor", itemId: c.id, nome: c.nome, antes: m.valor, valor: a.valor, escopo: a.escopo, ano: hoje.ano, mes: hoje.mes });
+          if (Math.abs(m.valor - a.valor) < 0.005) { misses.push(`A conta "${c.nome}" já está com esse valor neste mês.`); break; }
+          actions.push({ kind: "conta_valor", itemId: c.id, nome: c.nome, antes: m.valor, valor: a.valor, escopo: a.escopo, ano: hoje.ano, mes: hoje.mes });
+          break;
+        }
+        case "conta_paga": case "conta_desmarcar": {
+          // Fase Conversa: o mês dito ("de novembro") ou o atual. Procura primeiro entre as contas com valor no mês, depois entre todas.
+          if (!opts.finance) break;
+          const hoje = hojeSP(now);
+          const alvo = a.mes && a.ano ? { ano: a.ano, mes: a.mes } : { ano: hoje.ano, mes: hoje.mes };
+          const atual = alvo.ano === hoje.ano && alvo.mes === hoje.mes;
+          const noMes = atual ? "neste mês" : `em ${nomeMes(alvo)}`;
+          const { itens, meses } = await contasAno(alvo.ano);
+          const despesas = itens.filter((i) => i.tipo === "despesa");
+          const doMes = new Map(meses.filter((m) => m.ano === alvo.ano && m.mes === alvo.mes).map((m) => [m.item_id, m]));
+          const c = matchByName(despesas.filter((i) => doMes.has(i.id)), (x) => x.nome, a.conta) ?? matchByName(despesas, (x) => x.nome, a.conta);
+          const auto = a.tipo === "conta_paga" && a.auto === true;
+          if (!c) {
+            // Reconhecido por regra e sem valor dito: pode ser só conversa ("paguei o almoço"); não avisa.
+            if (!(auto && a.valor === undefined)) misses.push(`Não achei a conta "${a.conta}" ${noMes}. Confira o nome em Financeiro.${auto ? " Se foi um gasto do dia a dia, diga: gastei, o valor e onde." : ""}`);
+            break;
           }
+          const m = doMes.get(c.id);
+          if (a.tipo === "conta_desmarcar") {
+            if (!m || !m.pago) { misses.push(`A conta "${c.nome}" já está em aberto ${noMes}.`); break; }
+            actions.push({ kind: "conta_desmarcar", itemId: c.id, nome: c.nome, valor: m.valor, ano: alvo.ano, mes: alvo.mes });
+            break;
+          }
+          if (m?.pago) { misses.push(`A conta "${c.nome}" já está marcada como paga ${noMes}.`); break; }
+          if (m) {
+            const muda = a.valor !== undefined && Math.abs(a.valor - m.valor) >= 0.005;
+            actions.push({ kind: "conta_paga", itemId: c.id, nome: c.nome, valor: muda ? a.valor! : m.valor, ano: alvo.ano, mes: alvo.mes, ...(muda ? { antes: m.valor } : {}) });
+            break;
+          }
+          // Sem valor no mês: usa o valor dito ou o último dos meses anteriores (lança já pago).
+          const valor = a.valor ?? ultimoValor(meses, c.id, alvo)?.valor ?? null;
+          if (valor === null) { misses.push(`A conta "${c.nome}" não tem valor ${noMes}. Diga quanto pagou: "paguei a ${c.nome.toLowerCase()} de 120".`); break; }
+          actions.push({ kind: "conta_paga", itemId: c.id, nome: c.nome, valor, ano: alvo.ano, mes: alvo.mes, antes: null });
+          break;
+        }
+        case "conta_lancar_fixos": {
+          if (!opts.finance) break;
+          const hoje = hojeSP(now);
+          const alvo = a.mes && a.ano ? { ano: a.ano, mes: a.mes } : { ano: hoje.ano, mes: hoje.mes };
+          const { itens, meses } = await contasAno(alvo.ano);
+          const p = proporFixos(itens, meses, alvo);
+          // "só a luz e a internet" / "menos a faxina": filtra pelos nomes, só entre as propostas (contas da própria pessoa).
+          // Termo bloqueado ou dado sensível no nome: fica de fora (a pessoa lança pela tela).
+          const bloqueadas = p.itens.filter((x) => blocked(x.nome)).length;
+          let lista = p.itens.filter((x) => !blocked(x.nome));
+          if (bloqueadas) misses.push(`${bloqueadas === 1 ? "Uma conta ficou" : `${bloqueadas} contas ficaram`} de fora pela regra de privacidade. Lance pela tela do Financeiro.`);
+          if (a.itens?.length) lista = a.itens.map((n) => matchByName(lista, (x) => x.nome, n)).filter((x): x is FixoProposto => Boolean(x)).filter((x, i, arr) => arr.indexOf(x) === i);
+          if (a.exceto?.length) { const fora = new Set(a.exceto.map((n) => matchByName(lista, (x) => x.nome, n)?.itemId).filter(Boolean)); lista = lista.filter((x) => !fora.has(x.itemId)); }
+          if (!lista.length) {
+            misses.push(p.jaLancados && !p.itens.length ? `As contas fixas de ${nomeMes(alvo)} já estão lançadas.` : `Não achei contas fixas com valor nos meses anteriores para lançar em ${nomeMes(alvo)}.`);
+            break;
+          }
+          const item = (x: FixoProposto) => ({ itemId: x.itemId, nome: x.nome, valor: x.valor });
+          if (a.separado) {
+            for (const x of lista.slice(0, 5)) actions.push({ kind: "fixos_lancar", ano: alvo.ano, mes: alvo.mes, itens: [item(x)], jaLancados: 0 });
+            if (lista.length > 5) misses.push(`Mostrei 5 de ${lista.length} contas. Depois de confirmar, peça de novo para ver as outras.`);
+          } else actions.push({ kind: "fixos_lancar", ano: alvo.ano, mes: alvo.mes, itens: lista.map(item), jaLancados: p.jaLancados });
+          break;
+        }
+        case "gasto_confirmar": {
+          if (!opts.finance) break;
+          const pend = pendentesAConfirmar(await gastos());
+          if (!pend.length) { misses.push("Não há gasto a confirmar."); break; }
+          const q = norm(a.gasto);
+          const varios = q ? pend.filter((x) => norm(`${x.descricao} ${x.categoria}`).includes(q)).length > 1 : false;
+          const g = varios ? null : a.gasto ? matchByName(pend, (x) => `${semMarca(x.descricao)} ${x.categoria}`, a.gasto) : pend.length === 1 ? pend[0] : null;
+          if (!g) { misses.push(pend.length > 1 && !a.gasto ? `Há ${pend.length} gastos a confirmar. Diga qual (a descrição ou o valor).` : `Não achei o gasto "${a.gasto}" entre os a confirmar.`); break; }
+          const categoria = a.categoria ?? g.categoria;
+          actions.push({ kind: "gasto_confirmar", id: g.id, valor: g.valor, data: isoDia({ ano: g.ano, mes: g.mes, dia: g.dia }), descricao: semMarca(g.descricao), descricaoAntes: g.descricao, categoria, categoriaAntes: g.categoria });
           break;
         }
         case "gasto_apagar": {

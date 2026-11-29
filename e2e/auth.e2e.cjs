@@ -953,6 +953,65 @@ describe("app com login", () => {
     await aguardarVisivel("#s3d-peca");
     await p.context().close();
   });
+  test("Financeiro pela conversa: lançar os fixos do mês num cartão só, nada gravado antes do toque, e Desfazer", async () => {
+    const p = await page(PHONE);
+    const card = { kind: "fixos_lancar", ano: 2026, mes: 12, itens: [{ itemId: "00000000-0000-4000-8000-0000000000f1", nome: "Luz de teste", valor: 180.5 }, { itemId: "00000000-0000-4000-8000-0000000000f2", nome: "Internet de teste", valor: 100 }], jaLancados: 1 };
+    await p.route("**/api/chat", (r) => r.fulfill({
+      contentType: "application/x-ndjson",
+      body: [{ t: "delta", text: "Preparei as contas fixas." }, { t: "acoes", items: [card] }, { t: "done", memories: 0 }].map((x) => JSON.stringify(x)).join("\n") + "\n",
+    }));
+    const puts = [];
+    await p.route("**/api/finance/itens/*/mes", async (r) => { puts.push({ url: r.request().url(), body: r.request().postDataJSON() }); await r.fulfill({ json: { ok: true, atualizados: [] } }); });
+    await p.goto(`${BASE}/app?tab=conversa`);
+    await p.fill("#msg", "lança os fixos de dezembro");
+    await p.click(".chat-form [aria-label=Enviar]");
+    const conversa = p.locator("#conteudo");
+    const lancar = conversa.getByRole("button", { name: "Lançar todas" });
+    await lancar.waitFor();
+    await conversa.getByText("Luz de teste R$ 180,50 · Internet de teste R$ 100,00").waitFor();
+    await conversa.getByText(/Total R\$ 280,50 · dezembro de 2026 · em aberto · 1 já estava lançada/).waitFor();
+    assert.equal(puts.length, 0, "nada gravado antes de confirmar");
+    assert.equal(await overflowX(p), 0, "sem rolagem lateral a 390 px");
+    await lancar.click();
+    await conversa.getByText("Contas lançadas", { exact: true }).waitFor();
+    assert.deepEqual(puts.map((x) => x.body), [
+      { ano: 2026, mes: 12, valor: 180.5, escopo: "mes", origem: "conversa" },
+      { ano: 2026, mes: 12, valor: 100, escopo: "mes", origem: "conversa" },
+    ]);
+    await p.getByRole("button", { name: "Desfazer" }).first().click();
+    await p.waitForTimeout(500);
+    assert.deepEqual(puts.slice(2).map((x) => x.body), [{ ano: 2026, mes: 12, valor: 0, origem: "conversa" }, { ano: 2026, mes: 12, valor: 0, origem: "conversa" }], "Desfazer tira do mês só as que o cartão lançou");
+    await p.context().close();
+  });
+
+  test("Financeiro na tela: contas fixas para lançar e gasto a confirmar, no celular", async () => {
+    const p = await page(PHONE);
+    const resumo = { ano: 2026, mes: 12, receitas: 0, recebido: 0, aReceber: 0, contas: { total: 0, pago: 0, aberto: 0, qtd: 0, qtdPagas: 0 }, diaADia: { total: 37, qtd: 1, porCategoria: [{ categoria: "Outros", total: 37, qtd: 1 }] }, credito: { total: 0, qtd: 0, naFatura: false }, cartao: null, despesas: 37, pagoTotal: 37, aPagar: 0, pctPago: 100, sobra: -37, sobraRealizada: -37, avisos: [] };
+    const itemFixo = { id: "00000000-0000-4000-8000-0000000000f1", tipo: "despesa", grupo: "Moradia", nome: "Luz de teste", nota: null, ordem: 0, dia: 10, dia_estimado: false, movivel: false, nao_caixa: false, cartao_id: null, segue_id: null, mes: null };
+    await p.route("**/api/finance/resumo?*", (r) => r.fulfill({ json: {
+      enabled: true, ano: 2026, mes: 12, config: { dia_adiantamento: 15, dia_restante: 1, adiantamento_pct: 0, receita_principal_id: null, cartao_principal_id: null }, configSalva: false,
+      itens: [itemFixo], gastos: [{ id: "00000000-0000-4000-8000-0000000000a1", ano: 2026, mes: 12, dia: 3, valor: 37, categoria: "Outros", descricao: "Loja de teste (a confirmar)", meio: "pix", origem: "conversa" }],
+      resumo, previsao: null, registro: false,
+      fixos: { alvo: { ano: 2026, mes: 12 }, itens: [{ itemId: itemFixo.id, nome: "Luz de teste", grupo: "Moradia", valor: 180.5, de: { ano: 2026, mes: 11 } }], jaLancados: 0 },
+    } }));
+    await p.route("**/api/finance/ano?*", (r) => r.fulfill({ json: { porMes: [] } }));
+    await p.route("**/api/finance/tetos*", (r) => r.fulfill({ json: { tetos: [] } }));
+    const escritas = [];
+    await p.route("**/api/finance/itens/*/mes", async (r) => { escritas.push(r.request().postDataJSON()); await r.fulfill({ json: { ok: true } }); });
+    await p.route("**/api/finance/gastos/*", async (r) => { escritas.push(r.request().postDataJSON()); await r.fulfill({ json: { gasto: {} } }); });
+    await p.goto(`${BASE}/app?tab=financeiro`);
+    await p.getByRole("heading", { name: "Lançar contas fixas" }).waitFor();
+    await p.getByRole("button", { name: "Lançar Luz de teste, R$ 180,50" }).click();
+    await p.waitForTimeout(300);
+    assert.deepEqual(escritas[0], { ano: 2026, mes: 12, valor: 180.5, escopo: "mes", origem: "tela" });
+    await p.getByRole("tab", { name: "Dia a dia" }).click();
+    await p.getByText("1 gasto a confirmar", { exact: false }).waitFor();
+    await p.getByRole("button", { name: /Confirmar gasto de R\$ 37,00/ }).click();
+    await p.waitForTimeout(300);
+    assert.deepEqual(escritas[1], { descricao: "Loja de teste" }, "confirmar tira só a marca");
+    assert.equal(await overflowX(p), 0, "sem rolagem lateral a 390 px");
+    await p.context().close();
+  });
 
   test("ajustes: uso por tipo com teto, quanto falta, minutos de áudio e 3 meses (celular)", async () => {
     const p = await page(PHONE);
