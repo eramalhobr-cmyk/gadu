@@ -11,7 +11,7 @@ Pedido do Eduardo: no mínimo 5 frentes em paralelo, cada uma até a publicaçã
 | Consumo de IA por pessoa: uso por tipo em Ajustes e painel do administrador | #141 | publicado · teto próprio por pessoa espera aprovação (2 funções SQL) |
 | Lembretes: tela própria, concluir pela conversa | #142 | publicado |
 | Financeiro pela conversa: "paguei a luz", "lança os fixos", "a confirmar" | #145 | publicado · registro `fin_log` escrito e **não aplicado** (espera aprovação; `FINANCE_LOG_ENABLED` desligado) |
-| Design System etapa 2: estilos inline, CSS duplicado, `Field` | #146 | em CI |
+| Design System etapa 2: estilos inline, CSS duplicado, `Field` | #146 | publicado |
 
 ### Onda 2 · próxima
 | Frente | Depende de |

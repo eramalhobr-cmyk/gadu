@@ -2,7 +2,7 @@
 
 ## 29/11/2026 · 17:59 · Claude Code · Onda 1 (5 frentes em paralelo)
 
-Prioridades em ondas no topo do [ROADMAP](../ROADMAP.md). Publicados #141 (consumo por pessoa), #142 (Lembretes), #143 (Investimentos · Sinais) e #145 (Financeiro pela conversa). #146 (Design System etapa 2) em CI.
+Prioridades em ondas no topo do [ROADMAP](../ROADMAP.md). Publicados #141 (consumo por pessoa), #142 (Lembretes), #143 (Investimentos · Sinais) e #145 (Financeiro pela conversa). #146 (Design System etapa 2) também publicado. **Onda 1 completa.**
 
 **Esperam aprovação do Eduardo (nada aplicado):**
 - `20261127120001_fin_log.sql`, depois `FINANCE_LOG_ENABLED=1`.
