@@ -1,0 +1,23 @@
+# ADR Saúde-0 — isolamento e privacidade do diário de saúde
+Data: 29/11/2026. Status: proposta para revisão; não autoriza migração nem tratamento de dados reais.
+Referência: [INTEGRACOES_SAUDE.md](INTEGRACOES_SAUDE.md), [SECURITY.md](SECURITY.md), AGENTS.md.
+## Contexto e decisão proposta
+O módulo Pessoal precisa registrar indicadores, refeições, sintomas e acompanhamento de prescrições informadas pela pessoa. Dados de saúde são sensíveis. O atual src/lib/privacy.ts bloqueia termos de saúde no chat geral; a detecção por palavras não é uma barreira completa para um diário estruturado. Preservar a regra existente. Adotar fluxo dedicado, autenticado, opt-in, sem envio de dados clínicos ao modelo externo, sem memória, embeddings, analytics ou integração externa por padrão.
+- MVP sintético: protótipo sem persistência nem rede; flag HEALTH_ENABLED desligada por padrão. Não usar dados reais nem identificação nos exemplos. Entrada manual e confirmação local; voz somente quando houver processamento comprovadamente local, com alternativa digitada. Não usar reconhecimento remoto por suposição.
+- Persistência futura: migração aditiva separada, tabelas privadas do módulo com user_id derivado da sessão, RLS de leitura/escrita/exclusão do titular, sem acesso de administrador de aplicação; respeitar bloqueio de escrita e direito de apagar (S-05). Validar schemas estritos, limites, datas e unidades; idempotência para confirmação de tomadas. Sem escrita pelo modelo. Preferir registros estruturados e texto opcional mínimo; não armazenar documentos clínicos no MVP.
+- Consentimento específico e destacado por finalidade, com versão, data e revogação; sem consentimento não gravar. Definir com responsável a base legal, prazo de retenção e regras de backup antes de produção. Proposta: histórico durante uso ativo, exclusão a pedido com prazo de expurgo de backups explicitado; não prometer eliminação instantânea de cópias. Exportação só pelo titular, reautenticação para operações sensíveis, trilha de eventos sem valores clínicos. Criptografia em trânsito e repouso; avaliar criptografia de campos e gestão de chaves antes de dados reais.
+- Não cachear rotas ou páginas com dados de saúde: no-store, fora do service worker e caches persistentes; sem dados nos URLs, mensagens de erro ou telemetria. Push genérico opt-in, sem nome de medicamento, sintoma ou dose; não enviar ao calendário externo automaticamente.
+- Medicamentos: reproduzir apenas dose e frequência prescritas informadas; confirmação explícita, correção/desfazer e prevenção de dupla marcação. Nenhum diagnóstico, ajuste, compensação, indicação de medicamento ou previsão clínica; sinais de urgência orientam procurar assistência. Não confundir ausência de registro com dose não tomada. Gráficos são descritivos e não atribuem causalidade.
+## Ameaças e critérios de teste
+| Ameaça | Controle | Evidência exigida |
+|---|---|---|
+| IDOR/acesso entre contas | Sessão + RLS; nunca aceitar user_id de entrada | Integração e banco: dois titulares, anônimo e admin de aplicação |
+| Vazamento a modelo, logs ou push | Fluxo isolado, sem egress clínico e sem telemetria de payload | Testes de rede, logs, cache e contexto do chat |
+| Dupla tomada registrada | Chave idempotente, confirmação, transação e desfazer | Concorrência e repetição da mesma solicitação |
+| Retenção após revogação | Bloquear novas escritas, exportação/exclusão e política de backup | Testes de revogação, exclusão e derivados |
+| Exposição no dispositivo compartilhado | Sessão, no-store, sem notificação detalhada | E2E logout/voltar, offline e cache |
+| Confusão clínica | Campos e mensagens explícitos, sem recomendação de dose | Casos sintéticos de atraso, duplicidade e sintomas |
+## Gates e rollback
+Saúde-1 somente depois da revisão do ADR: componentes isolados com fixtures, schemas e testes; depois migração aditiva em PR próprio. Antes de produção: typecheck, unitários, integração, banco/RLS e isolamento, build, e2e público e autenticado, mobile/desktop e revisão independente. Verificar logs e tráfego. Aprovação específica para migração, consentimento e alterações de permissões/integrações. Rollback: desligar flag, reverter deploy, preservar dados do titular e impedir novas escritas; nunca apagar dados para reverter código. Saúde-2 (CSV, gráficos e metas) e Saúde-3 (Health Connect) ficam separadas.
+## Pendências
+Não testado nem implementado neste ADR: armazenamento, consentimento, voz, integração, flag e migração. Validar fluxo de exclusão incluindo backups, definição de operador/controlador, revisão de risco LGPD e requisitos de acessibilidade. Não alterar política global de privacidade para acelerar entrega.
