@@ -60,6 +60,7 @@ export type ChatAction =
   | { kind: "tarefa_reabrir"; id: number; titulo: string }
   | { kind: "tarefa_editar"; id: number; titulo: string; mudancas: TarefaMudancas }
   | { kind: "lembrete_off"; id: number; text: string; dueAt: string }
+  | { kind: "lembrete_ok"; id: number; text: string; dueAt: string }
   | { kind: "lembrete_adiar"; id: number; text: string; dueAt: string; novoDueAt: string }
   /** `antes`: ausente = só marca paga; número = o valor do mês muda de `antes` para `valor`; null = o mês ainda não tinha valor (é lançado já pago). */
   | { kind: "conta_paga"; itemId: string; nome: string; valor: number; ano: number; mes: number; antes?: number | null }
@@ -149,7 +150,7 @@ export type ActionView = {
   applied: boolean;
   /** Cartão só de informação (resultado de um cálculo): sem Confirmar, sem Descartar e sem Desfazer; não entra na confirmação falada. */
   info?: boolean;
-  open?: { label: string; view: "financeiro" | "metas" | "agenda" | "hoje" | "tarefas" | "projetos" | "ajustes" | "memoria" | "agentes" | "lista_compras" | "filhos" };
+  open?: { label: string; view: "financeiro" | "metas" | "agenda" | "hoje" | "tarefas" | "projetos" | "ajustes" | "memoria" | "agentes" | "lista_compras" | "filhos" | "lembretes" };
 };
 
 const TZ = "America/Sao_Paulo";
@@ -246,7 +247,7 @@ export function describe(a: ChatAction, now = new Date()): ActionView {
       return {
         icon: "bell", proposed: "Lembrete criado", done: "Lembrete criado", undone: "Lembrete apagado",
         title: a.text, detail: whenLabel(a.dueAt, now),
-        confirm: "", busy: "Apagando…", applied: true, open: { label: "Ver no Hoje", view: "hoje" },
+        confirm: "", busy: "Apagando…", applied: true, open: { label: "Ver lembretes", view: "lembretes" },
       };
     case "meta_nova": {
       const alvo = a.medicao === "numerica" && a.alvo !== null ? `${fmtNum(a.inicial)} → ${fmtNum(a.alvo)}${a.unidade ? ` ${a.unidade}` : ""}` : a.medicao === "percentual" ? "0 a 100%" : a.medicao === "marcos" ? `${a.marcos.length} ${a.marcos.length === 1 ? "marco" : "marcos"}` : "por tarefas";
@@ -305,9 +306,11 @@ export function describe(a: ChatAction, now = new Date()): ActionView {
     case "tarefa_editar":
       return { icon: "check", proposed: "Mudar tarefa?", done: "Tarefa mudada", undone: "Descartado", title: a.titulo, detail: mudancasTexto(a.mudancas), confirm: "Mudar", busy: "Salvando…", applied: false, open: { label: "Ver Tarefas", view: "tarefas" } };
     case "lembrete_adiar":
-      return { icon: "bell", proposed: "Adiar lembrete?", done: "Lembrete adiado", undone: "Descartado", title: a.text, detail: `Novo horário: ${whenLabel(a.novoDueAt, now)}`, confirm: "Adiar", busy: "Salvando…", applied: false, open: { label: "Ver no Hoje", view: "hoje" } };
+      return { icon: "bell", proposed: "Adiar lembrete?", done: "Lembrete adiado", undone: "Descartado", title: a.text, detail: `Novo horário: ${whenLabel(a.novoDueAt, now)}`, confirm: "Adiar", busy: "Salvando…", applied: false, open: { label: "Ver lembretes", view: "lembretes" } };
     case "lembrete_off":
-      return { icon: "bell", proposed: "Cancelar lembrete?", done: "Lembrete cancelado", undone: "Descartado", title: a.text, detail: whenLabel(a.dueAt, now), confirm: "Cancelar lembrete", busy: "Salvando…", applied: false, open: { label: "Ver no Hoje", view: "hoje" } };
+      return { icon: "bell", proposed: "Cancelar lembrete?", done: "Lembrete cancelado", undone: "Descartado", title: a.text, detail: whenLabel(a.dueAt, now), confirm: "Cancelar lembrete", busy: "Salvando…", applied: false, open: { label: "Ver lembretes", view: "lembretes" } };
+    case "lembrete_ok":
+      return { icon: "bell", proposed: "Concluir lembrete?", done: "Lembrete concluído", undone: "Descartado", title: a.text, detail: whenLabel(a.dueAt, now), confirm: "Concluir", busy: "Salvando…", applied: false, open: { label: "Ver lembretes", view: "lembretes" } };
     case "conta_paga": {
       const quando = `${String(a.mes).padStart(2, "0")}/${a.ano}`;
       const valor = a.antes === undefined ? formatBRL(a.valor) : a.antes === null ? `${formatBRL(a.valor)} (lança o valor no mês)` : `${formatBRL(a.antes)} → ${formatBRL(a.valor)}`;
@@ -471,6 +474,7 @@ export function actionQuestion(a: ChatAction, now = new Date()): string {
     case "tarefa_editar": return `Na tarefa ${a.titulo}, mudo ${mudancasFalada(a.mudancas, now)}?`;
     case "lembrete_adiar": return `Adio o lembrete ${a.text} para ${whenLabel(a.novoDueAt, now)}?`;
     case "lembrete_off": return `Cancelo o lembrete ${a.text}?`;
+    case "lembrete_ok": return `Marco o lembrete ${a.text} como feito?`;
     case "conta_paga": {
       const doMes = a.ano === anoSP(now) && a.mes === mesSP(now) ? "" : ` de ${MESES[a.mes - 1]}${a.ano === anoSP(now) ? "" : ` de ${a.ano}`}`;
       return `Marco a conta ${a.nome}${doMes}, de ${spokenMoney(a.valor)}, como paga?`;
