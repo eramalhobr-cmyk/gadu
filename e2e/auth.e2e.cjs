@@ -239,7 +239,7 @@ describe("app com login", () => {
       await p.click(".chat-form [aria-label=Enviar]");
       await p.waitForURL(/tab=lembretes/);
       assert.equal(chats, 0, "navegação por voz sem chamar o modelo");
-      await p.getByRole("heading", { name: "Lembretes", level: 1 }).waitFor();
+      await p.getByRole("heading", { name: "Lembretes", level: 1, exact: true }).waitFor();
       await p.getByText("Nenhum lembrete por aqui").waitFor();
       await p.locator(".empty-say").first().waitFor();
 
