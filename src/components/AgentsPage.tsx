@@ -7,7 +7,7 @@ import { FERRAMENTAS, FERRAMENTA_NOME, TETO_MAX_USD, ferramentasDe, mesSP, type 
 import { ConfirmCard } from "./ConfirmCard";
 import { Bars, Kpi, KpiRow, Meter, PainelHead } from "./charts";
 import { falaAgentes } from "@/lib/painel-fala";
-import { EmptyState, ModuleScreen, PageHeader, Panel, PrimaryAction } from "./kit";
+import { EmptyState, Field, FieldGroup, ModuleScreen, PageHeader, Panel, PrimaryAction } from "./kit";
 import { COLORS, colorVar, Icon, ICONS } from "./ui";
 
 export type Agent = { id: number; name: string; area: string; instructions: string; color: string; icon: string; active: boolean; ferramentas?: Ferramenta[]; teto_mensal_usd?: number | string | null };
@@ -153,47 +153,40 @@ function AgentForm({ agent, onDone }: { agent: Agent | null; onDone: (saved: boo
                 <span className="ag-ico big"><Icon name={d.icon} size={26} /></span>
                 <span><b>{d.name.trim() || "Nome do agente"}</b><small>{d.area}</small></span>
               </div>
-              <label className="fld">
-                <span>Nome</span>
+              <Field label="Nome">
                 <input id="ag-name" className="field" placeholder="Ex.: Viagens" value={d.name} maxLength={60} onChange={(e) => set({ name: e.target.value })} />
-              </label>
-              <div className="fld">
-                <span id="ag-area-l">Área</span>
+              </Field>
+              <FieldGroup label="Área" id="ag-area-l">
                 <div className="chips" role="group" aria-labelledby="ag-area-l">{AREAS.map((a) => <button type="button" key={a} className="chip" aria-pressed={d.area === a} onClick={() => set({ area: a })}>{a}</button>)}</div>
-              </div>
-              <div className="fld">
-                <span id="ag-icon-l">Ícone</span>
+              </FieldGroup>
+              <FieldGroup label="Ícone" id="ag-icon-l">
                 <div className="chips" role="group" aria-labelledby="ag-icon-l">
                   {ICONS.map((i) => <button type="button" key={i} className="chip icon-chip" aria-pressed={d.icon === i} aria-label={`Ícone ${i}`} onClick={() => set({ icon: i })}><Icon name={i} size={18} /></button>)}
                 </div>
-              </div>
-              <div className="fld">
-                <span id="ag-color-l">Cor</span>
+              </FieldGroup>
+              <FieldGroup label="Cor" id="ag-color-l">
                 <div className="swatches" role="group" aria-labelledby="ag-color-l">
                   {COLORS.map((c) => <button type="button" key={c} className="sw" aria-pressed={d.color === c} aria-label={`Cor ${COLOR_NAME[c] ?? c}`} style={{ ["--c" as string]: colorVar(c) }} onClick={() => set({ color: c })} />)}
                 </div>
-              </div>
+              </FieldGroup>
               {agent && <label className="switch"><span>Ativo<small className="muted"> · pausado não aparece para conversar</small></span><input type="checkbox" role="switch" className="sr" checked={d.active} onChange={(e) => set({ active: e.target.checked })} /><i className="tgl" aria-hidden="true" /></label>}
             </Panel>
             <Panel title="Instruções" icon="book">
-              <label className="fld">
-                <span>Como ele deve pensar e falar</span>
+              <Field label="Como ele deve pensar e falar">
                 <textarea id="ag-inst" className="field" rows={12} maxLength={4000} placeholder="Ex.: ajude a planejar viagens com orçamento, roteiro dia a dia e lista do que levar." value={d.instructions} onChange={(e) => set({ instructions: e.target.value })} />
-              </label>
+              </Field>
               <p className="muted small">{d.instructions.length} de 4000 caracteres. Seja específico: tom, formato e o que evitar.</p>
             </Panel>
           </div>
           <Panel title="Ferramentas e teto" icon="spark">
-            <div className="fld">
-              <span id="ag-tools-l">O que ele pode ver e propor</span>
+            <FieldGroup label="O que ele pode ver e propor" id="ag-tools-l">
               <div className="chips" role="group" aria-labelledby="ag-tools-l">
                 {FERRAMENTAS.map((f) => <button type="button" key={f} className="chip" aria-pressed={fs.includes(f)} onClick={() => setFs(fs.includes(f) ? fs.filter((x) => x !== f) : FERRAMENTAS.filter((x) => x === f || fs.includes(x)))}>{FERRAMENTA_NOME[f]}</button>)}
               </div>
-            </div>
-            <label className="fld">
-              <span>Teto de gasto por mês (US$, opcional)</span>
+            </FieldGroup>
+            <Field label="Teto de gasto por mês (US$, opcional)">
               <input id="ag-teto" className="field" inputMode="decimal" placeholder="Sem teto próprio" value={teto} onChange={(e) => setTeto(e.target.value)} />
-            </label>
+            </Field>
             <p className="muted small">Chegou no teto, ele pausa até o mês que vem. O teto do mês da sua conta continua valendo para tudo.</p>
           </Panel>
           {err && <p className="form-err" role="alert">{err}</p>}

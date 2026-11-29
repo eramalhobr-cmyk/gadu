@@ -472,6 +472,15 @@ button.pj-card:hover { border-color: color-mix(in srgb, var(--c) 55%, transparen
 .page-center.tight { gap: 12px; }
 .login-face { position: relative; width: min(72vw, 300px); height: min(80vw, 330px); }
 .login-title { font-size: 28px; margin: 0; }
+.page-center.invite { gap: 18px; overflow-y: auto; }
+.invite-face { position: relative; width: min(60vw, 240px); height: min(60vw, 240px); flex: none; }
+.auth-form { display: flex; flex-direction: column; gap: 10px; width: min(100%, 340px); }
+.auth-form.invite { width: min(100%, 360px); text-align: left; }
+.gap-1 { gap: var(--s-1); }
+.flex-mid { display: flex; align-items: center; }
+.fs-9 { font-size: 9px; }
+.canvas-fill { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.ring-arc { transition: stroke-dashoffset .6s; filter: drop-shadow(0 0 6px rgb(var(--sig-rgb) / .5)); }
 
 /* Simulador de salário (Financeiro › Salário). */
 .sal-rows { display: flex; flex-direction: column; margin: var(--s-3) 0; }

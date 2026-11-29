@@ -100,12 +100,22 @@ export function BackButton(props: { onClick: () => void; children: ReactNode }) 
   return <button type="button" className="back" onClick={props.onClick}><Icon name="chevron" size={16} />{props.children}</button>;
 }
 
-/** Campo de formulário: rótulo em cima, controle embaixo. `hint` vira "(opcional)" ao lado do rótulo. */
-export function Field(props: { label: string; hint?: string; children: ReactNode }) {
+/** Campo de formulário: rótulo em cima, controle embaixo. `hint` vira "(opcional)" ao lado do rótulo; `note` mostra a nota sem parênteses. */
+export function Field(props: { label: string; hint?: string; note?: string; className?: string; children: ReactNode }) {
   return (
-    <label className="fld">
-      <span>{props.label}{props.hint && <> <em className="opt">({props.hint})</em></>}</span>
+    <label className={props.className ? `fld ${props.className}` : "fld"}>
+      <span>{props.label}{props.hint && <> <em className="opt">({props.hint})</em></>}{props.note && <> <i className="opt">{props.note}</i></>}</span>
       {props.children}
     </label>
+  );
+}
+
+/** Grupo de escolhas (chips, segmentos, cores) com rótulo em cima. O controle usa `aria-labelledby={id}`. */
+export function FieldGroup(props: { label: string; id: string; className?: string; children: ReactNode }) {
+  return (
+    <div className={props.className ? `fld ${props.className}` : "fld"}>
+      <span id={props.id}>{props.label}</span>
+      {props.children}
+    </div>
   );
 }

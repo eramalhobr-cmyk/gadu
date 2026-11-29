@@ -19,18 +19,18 @@ export default async function Convite({ params }: { params: Promise<{ token: str
     }
   }
   return (
-    <main className="shell dots" style={{ alignItems: "center", justifyContent: "center", padding: 24, gap: 18, textAlign: "center", overflowY: "auto" }}>
-      <div style={{ position: "relative", width: "min(60vw, 240px)", height: "min(60vw, 240px)", flex: "none" }}><LoginFace /></div>
-      <h1 className="brand" style={{ fontSize: 28, margin: 0 }}>GaDu</h1>
+    <main className="shell dots page-center invite">
+      <div className="invite-face"><LoginFace /></div>
+      <h1 className="brand login-title">GaDu</h1>
       {invite ? (
         <>
-          <p className="muted" style={{ margin: 0, maxWidth: 360 }}>Você foi convidado para usar o GaDu, um assistente pessoal por voz e texto. Seus dados ficam só com você.</p>
+          <p className="muted m0 mw-360">Você foi convidado para usar o GaDu, um assistente pessoal por voz e texto. Seus dados ficam só com você.</p>
           <AcceptForm token={token} email={invite.email} name={invite.name ?? ""} />
         </>
       ) : (
-        <div className="notice" role="alert" style={{ maxWidth: 360 }}>Este convite expirou ou já foi usado. Peça um novo para quem te convidou.</div>
+        <div className="notice mw-360" role="alert">Este convite expirou ou já foi usado. Peça um novo para quem te convidou.</div>
       )}
-      <p className="muted" style={{ margin: 0, fontSize: 14 }}><a href="/privacidade">Privacidade</a> · <a href="/termos">Termos</a></p>
+      <p className="muted m0 fs-14"><a href="/privacidade">Privacidade</a> · <a href="/termos">Termos</a></p>
     </main>
   );
 }

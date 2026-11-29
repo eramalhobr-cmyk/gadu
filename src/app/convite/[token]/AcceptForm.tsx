@@ -27,12 +27,12 @@ export function AcceptForm({ token, email, name: initialName }: { token: string;
   }
 
   return (
-    <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: 10, width: "min(100%, 360px)", textAlign: "left" }}>
-      <label className="muted" style={{ fontSize: 14 }} htmlFor="inv-email">E-mail</label>
+    <form onSubmit={submit} className="auth-form invite">
+      <label className="muted fs-14" htmlFor="inv-email">E-mail</label>
       <input id="inv-email" className="field" value={email} readOnly autoComplete="username" />
-      <label className="muted" style={{ fontSize: 14 }} htmlFor="inv-name">Como quer ser chamado</label>
+      <label className="muted fs-14" htmlFor="inv-name">Como quer ser chamado</label>
       <input id="inv-name" className="field" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} required />
-      <label className="muted" style={{ fontSize: 14 }} htmlFor="inv-pw">Crie uma senha</label>
+      <label className="muted fs-14" htmlFor="inv-pw">Crie uma senha</label>
       <input id="inv-pw" className="field" type="password" autoComplete="new-password" placeholder="Mínimo 10 caracteres" value={pw} onChange={(e) => setPw(e.target.value)} />
       <input className="field" type="password" autoComplete="new-password" placeholder="Repita a senha" aria-label="Repita a senha" value={pw2} onChange={(e) => setPw2(e.target.value)} />
       <button className="btn btn-pri" type="submit" disabled={busy || !name.trim() || !pw || !pw2}>{busy ? "Criando…" : "Criar minha conta"}</button>

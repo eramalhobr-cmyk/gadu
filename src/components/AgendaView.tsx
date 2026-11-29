@@ -1,7 +1,7 @@
 "use client";
 import { MSG, loadFailed } from "@/lib/errors";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { BackButton, EmptyState, PageHeader, Panel } from "./kit";
+import { BackButton, EmptyState, Field, FieldGroup, PageHeader, Panel } from "./kit";
 import { COLORS, colorVar, Icon } from "./ui";
 
 type Ev = { id?: string; title: string; start: string; end: string; allDay: boolean; where?: string; meet: boolean };
@@ -196,28 +196,23 @@ function EventForm({ initial, onDone }: { initial: { date: string; time: string 
     <form className="panel form-panel" onSubmit={save}>
       <div className="panel-head"><h2><Icon name="calendar" size={18} />Novo evento</h2></div>
       <div className="form-grid">
-        <label className="fld full">
-          <span>Título</span>
+        <Field label="Título" className="full">
           <input className="field" placeholder="Ex.: Dentista" value={title} maxLength={160} onChange={(e) => setTitle(e.target.value)} autoFocus />
-        </label>
-        <label className="fld">
-          <span>Dia</span>
+        </Field>
+        <Field label="Dia">
           <input className="field" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-        </label>
-        <label className="fld">
-          <span>Início</span>
+        </Field>
+        <Field label="Início">
           <input className="field" type="time" value={time} onChange={(e) => setTime(e.target.value)} />
-        </label>
-        <div className="fld">
-          <span id="ev-dur-l">Duração</span>
+        </Field>
+        <FieldGroup label="Duração" id="ev-dur-l">
           <div className="seg2" role="group" aria-labelledby="ev-dur-l">
             {[30, 60, 90, 120].map((m) => <button type="button" key={m} aria-pressed={dur === m} onClick={() => setDur(m)}>{m < 60 ? `${m} min` : m % 60 ? `${Math.floor(m / 60)}h${m % 60}` : `${m / 60}h`}</button>)}
           </div>
-        </div>
-        <label className="fld">
-          <span>Local <i className="opt">opcional</i></span>
+        </FieldGroup>
+        <Field label="Local" note="opcional">
           <input className="field" placeholder="Endereço ou link" value={where} maxLength={160} onChange={(e) => setWhere(e.target.value)} />
-        </label>
+        </Field>
       </div>
       {msg && <p className="form-err" role="alert">{msg}</p>}
       <div className="form-actions">

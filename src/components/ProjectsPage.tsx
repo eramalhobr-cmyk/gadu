@@ -3,7 +3,7 @@ import { MSG, loadFailed } from "@/lib/errors";
 import { useCallback, useEffect, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { GoalChip, useGoalLinks } from "./links";
-import { BackButton, EmptyState, ModuleScreen, PageHeader, Panel, PrimaryAction, Summary } from "./kit";
+import { BackButton, EmptyState, Field, FieldGroup, ModuleScreen, PageHeader, Panel, PrimaryAction, Summary } from "./kit";
 import { ConfirmCard } from "./ConfirmCard";
 import { TasksPanel } from "./TasksPanel";
 import { Bars, Kpi, KpiRow, PainelHead, Ring, Stack } from "./charts";
@@ -132,34 +132,29 @@ function ProjectForm({ project, onDone }: { project?: Project; onDone: (saved: b
     <form className="panel form-panel" onSubmit={save} style={{ ["--c" as string]: colorVar(color) }}>
       <div className="panel-head"><h2><Icon name="folder" size={18} />{project ? "Editar projeto" : "Novo projeto"}</h2></div>
       <div className="form-grid">
-        <label className="fld">
-          <span>Nome</span>
+        <Field label="Nome">
           <input id="pj-name" className="field" placeholder="Ex.: Reforma da varanda" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} autoFocus={!project} />
-        </label>
-        <label className="fld">
-          <span>Objetivo</span>
+        </Field>
+        <Field label="Objetivo">
           <input id="pj-goal" className="field" placeholder="Em uma frase" value={goal} maxLength={400} onChange={(e) => setGoal(e.target.value)} />
-        </label>
+        </Field>
         {project && (
-          <label className="fld full">
-            <span>Próximos passos</span>
+          <Field label="Próximos passos" className="full">
             <textarea id="pj-next" className="field" rows={4} placeholder="Um passo por linha" value={next} maxLength={1000} onChange={(e) => setNext(e.target.value)} />
-          </label>
+          </Field>
         )}
         {project && (
-          <div className="fld">
-            <span id="pj-status-l">Situação</span>
+          <FieldGroup label="Situação" id="pj-status-l">
             <div className="seg2" role="group" aria-labelledby="pj-status-l">
               {(Object.keys(STATUS) as (keyof typeof STATUS)[]).map((s) => <button type="button" key={s} aria-pressed={status === s} onClick={() => setStatus(s)}>{STATUS[s]}</button>)}
             </div>
-          </div>
+          </FieldGroup>
         )}
-        <div className="fld">
-          <span id="pj-color-l">Cor</span>
+        <FieldGroup label="Cor" id="pj-color-l">
           <div className="swatches" role="group" aria-labelledby="pj-color-l">
             {COLORS.map((c) => <button type="button" key={c} className="sw" aria-pressed={color === c} aria-label={`Cor ${COLOR_NAME[c] ?? c}`} style={{ ["--c" as string]: colorVar(c) }} onClick={() => setColor(c)} />)}
           </div>
-        </div>
+        </FieldGroup>
       </div>
       {err && <p className="form-err" role="alert">{err}</p>}
       <div className="form-actions">
