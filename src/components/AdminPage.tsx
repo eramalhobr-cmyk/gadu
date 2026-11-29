@@ -2,7 +2,7 @@
 import { actionFailed, loadFailed } from "@/lib/errors";
 import { useCallback, useEffect, useState } from "react";
 import { AGENT_PRESETS } from "@/lib/presets";
-import { EmptyState, PageHeader, Panel } from "./kit";
+import { EmptyState, Field, FieldGroup, PageHeader, Panel } from "./kit";
 import { Bars, Kpi, KpiRow, PainelHead } from "./charts";
 import { Icon } from "./ui";
 import { AdminConsumo } from "./AdminConsumo";
@@ -178,26 +178,22 @@ function InviteForm({ onDone }: { onDone: () => void }) {
     <form className="panel form-panel" onSubmit={create}>
       <div className="panel-head"><h2><Icon name="user" size={18} />Novo convite</h2></div>
       <div className="form-grid">
-        <label className="fld">
-          <span>Nome</span>
+        <Field label="Nome">
           <input className="field" placeholder="Nome da pessoa" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} required />
-        </label>
-        <label className="fld">
-          <span>E-mail</span>
+        </Field>
+        <Field label="E-mail">
           <input className="field" type="email" placeholder="nome@exemplo.com" value={email} maxLength={320} onChange={(e) => setEmail(e.target.value)} required />
-        </label>
-        <div className="fld full">
-          <span id="inv-ag-l">Agentes para já começar</span>
+        </Field>
+        <FieldGroup label="Agentes para já começar" id="inv-ag-l" className="full">
           <div className="chips" role="group" aria-labelledby="inv-ag-l">
             {AGENT_PRESETS.map((a) => (
               <button type="button" key={a.name} className="chip" aria-pressed={agents.includes(a.name)} onClick={() => setAgents((xs) => (xs.includes(a.name) ? xs.filter((x) => x !== a.name) : [...xs, a.name]))}>{a.name}</button>
             ))}
           </div>
-        </div>
-        <label className="fld full" htmlFor="inv-biz">
-          <span>Negócio próprio <i className="opt">opcional · cria um agente de clientes e um projeto</i></span>
+        </FieldGroup>
+        <Field label="Negócio próprio" note="opcional · cria um agente de clientes e um projeto" className="full">
           <input id="inv-biz" className="field" placeholder="Ex.: nome da consultoria" value={business} maxLength={40} onChange={(e) => setBusiness(e.target.value)} />
-        </label>
+        </Field>
       </div>
       {msg && <p className="form-err" role="alert">{msg}</p>}
       <div className="form-actions">

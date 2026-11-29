@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { EXPORT_PROMPT, IMPORT_MAX_CHARS } from "@/lib/importer";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { when } from "./ConversationsDrawer";
-import { EmptyState, ModuleScreen, Panel, PrimaryAction, Summary } from "./kit";
+import { EmptyState, Field, FieldGroup, ModuleScreen, Panel, PrimaryAction, Summary } from "./kit";
 import { showNotice, showUndo, UNDO_TEXT } from "@/lib/undo";
 import { Icon } from "./ui";
 
@@ -155,16 +155,14 @@ export function MemoryPage({ blocked, onChange, onOpenConversation }: { blocked:
 
           <div className="col">
             <Panel className="o2" title="Lembre que…" icon="plus">
-              <label className="fld">
-                <span>Nova memória</span>
+              <Field label="Nova memória">
                 <input id="mem-new" className="field" value={text} maxLength={400} placeholder="Ex.: prefiro reuniões depois das 10h" onChange={(e) => setText(e.target.value)} />
-              </label>
-              <div className="fld">
-                <span id="mem-area-l">Área</span>
+              </Field>
+              <FieldGroup label="Área" id="mem-area-l">
                 <div className="chips" role="group" aria-labelledby="mem-area-l">
                   {AREAS.map((a) => <button key={a} className="chip" aria-pressed={area === a} onClick={() => setArea(a)}>{a}</button>)}
                 </div>
-              </div>
+              </FieldGroup>
               <div><button className="btn" disabled={!text.trim()} onClick={() => act(async () => { const r = await db.from("memories").insert({ content: text.trim(), area, origin: "Você" }); if (!r.error) setText(""); return r; })}>Adicionar para revisão</button></div>
             </Panel>
             <ImportCard onDone={load} />

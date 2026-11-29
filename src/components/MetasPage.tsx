@@ -232,10 +232,10 @@ function FormRegistro({ d, run, id }: { d: Detalhe; run: Run; id: string }) {
   return (
     <form className="fin-edit" onSubmit={salvar} aria-label="Registrar progresso">
       <div className="two">
-        <label className="fld"><span>{rotulo}</span><input className="field" inputMode="decimal" autoComplete="off" value={valor} onChange={(e) => setValor(e.target.value)} required placeholder="0" /></label>
+        <Field label={rotulo}><input className="field" inputMode="decimal" autoComplete="off" value={valor} onChange={(e) => setValor(e.target.value)} required placeholder="0" /></Field>
         <Field label="Data"><input className="field" type="date" value={data} max={todayKey()} onChange={(e) => setData(e.target.value)} required /></Field>
       </div>
-      <label className="fld"><span>Nota <em className="opt">(opcional)</em></span><input className="field" value={nota} maxLength={200} onChange={(e) => setNota(e.target.value)} /></label>
+      <Field label="Nota" hint="opcional"><input className="field" value={nota} maxLength={200} onChange={(e) => setNota(e.target.value)} /></Field>
       <div className="form-actions"><button className="btn btn-pri" type="submit" disabled={busy}>{busy ? "Salvando…" : "Registrar"}</button></div>
       <p className="muted small m0">{g.agregacao === "soma" && g.medicao === "numerica" ? "O valor é somado aos registros anteriores." : "Vale a medida mais recente."} Também dá para falar: “registra 2 na meta de {g.titulo.slice(0, 30)}”.</p>
     </form>
@@ -374,21 +374,21 @@ function MetaForm({ goal, onClose, onSaved, say }: { goal?: MetaView["goal"]; on
   return (
     <form className="fin-edit" onSubmit={salvar} aria-label={edit ? "Editar meta" : "Nova meta"}>
       <Field label="Meta"><input className="field" value={titulo} maxLength={120} onChange={(e) => setTitulo(e.target.value)} required placeholder="Ex.: Ler 12 livros" /></Field>
-      <label className="fld"><span>Por que importa <em className="opt">(opcional)</em></span><textarea className="field" rows={2} value={descricao} maxLength={600} onChange={(e) => setDescricao(e.target.value)} /></label>
-      <label className="fld"><span>Categoria</span>
+      <Field label="Por que importa" hint="opcional"><textarea className="field" rows={2} value={descricao} maxLength={600} onChange={(e) => setDescricao(e.target.value)} /></Field>
+      <Field label="Categoria">
         <select className="field" value={categoria} onChange={(e) => setCategoria(e.target.value as Categoria)}>{CATEGORIAS.map((c) => <option key={c} value={c}>{CATEGORIA_LABEL[c]}</option>)}</select>
-      </label>
+      </Field>
       {categoria === "personalizada" && <Field label="Nome da categoria"><input className="field" value={catNome} maxLength={40} onChange={(e) => setCatNome(e.target.value)} required /></Field>}
       {!edit && (
-        <label className="fld"><span>Como medir</span>
+        <Field label="Como medir">
           <select className="field" value={medicao} onChange={(e) => setMedicao(e.target.value as Medicao)}>{MEDICOES.map((k) => <option key={k} value={k}>{MEDICAO_LABEL[k]}</option>)}</select>
-        </label>
+        </Field>
       )}
       {medicao === "numerica" && (
         <>
           <div className="two">
             <Field label="Alvo"><input className="field" inputMode="decimal" autoComplete="off" value={alvo} onChange={(e) => setAlvo(e.target.value)} required placeholder="12" /></Field>
-            <label className="fld"><span>Unidade <em className="opt">(opcional)</em></span><input className="field" value={unidade} maxLength={20} onChange={(e) => setUnidade(e.target.value)} placeholder="livros, km, R$" /></label>
+            <Field label="Unidade" hint="opcional"><input className="field" value={unidade} maxLength={20} onChange={(e) => setUnidade(e.target.value)} placeholder="livros, km, R$" /></Field>
           </div>
           {!edit && (
             <>
@@ -402,8 +402,8 @@ function MetaForm({ goal, onClose, onSaved, say }: { goal?: MetaView["goal"]; on
           )}
         </>
       )}
-      {medicao === "marcos" && !edit && <label className="fld"><span>Marcos <em className="opt">(um por linha, opcional)</em></span><textarea className="field" rows={4} value={marcos} onChange={(e) => setMarcos(e.target.value)} placeholder={"Módulo 1\nMódulo 2\nProva"} /></label>}
-      <label className="fld"><span>Prazo <em className="opt">(opcional)</em></span><input className="field" type="date" value={prazo} onChange={(e) => setPrazo(e.target.value)} /></label>
+      {medicao === "marcos" && !edit && <Field label="Marcos" hint="um por linha, opcional"><textarea className="field" rows={4} value={marcos} onChange={(e) => setMarcos(e.target.value)} placeholder={"Módulo 1\nMódulo 2\nProva"} /></Field>}
+      <Field label="Prazo" hint="opcional"><input className="field" type="date" value={prazo} onChange={(e) => setPrazo(e.target.value)} /></Field>
       <div className="form-actions"><button className="btn btn-pri" type="submit" disabled={busy}>{busy ? "Salvando…" : "Salvar"}</button><button className="btn" type="button" onClick={onClose}>Cancelar</button></div>
     </form>
   );
