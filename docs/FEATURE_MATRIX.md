@@ -1,5 +1,16 @@
 # GaDu · Matriz de funcionalidades
 
+## Saúde e bem-estar · próximo ciclo P1 (28/11/2026)
+
+| Funcionalidade | Estado | Prioridade | Próximo passo |
+|---|---|---|---|
+| Diário de peso, medidas, alimentação, hidratação e sintomas | planejado | P1 | ADR e MVP privado manual |
+| Medicamentos prescritos, incluindo Mounjaro: histórico, lembretes, registro de aplicações e efeitos | planejado | P1 | consentimento, isolamento, confirmação e testes; sem prescrição ou ajuste de dose |
+| Saúde por voz/texto, gráficos, metas e resumo privado | planejado | P1 | contexto dedicado, sem IA externa por padrão; flag desligada |
+| Importação CSV e Health Connect/Samsung Health | planejado | P2/P3 | importação manual primeiro; aprovação específica para conector nativo |
+
+Detalhes e gates: [INTEGRACOES_SAUDE.md](INTEGRACOES_SAUDE.md). Não há código ou migração implementados nesta entrega de planejamento.
+
 **Hoje:** despesas do mês e variação diária das ações acompanhadas publicadas (PR #139). Evolução de gastos e limites em `src/components/HojeGraficos.tsx` e metas por situação em `src/components/TodayPage.tsx` desenvolvidas. Os painéis são de leitura, com estados vazios, e os módulos continuam acessíveis por voz.
 
 
@@ -171,7 +182,7 @@ Prioridade: **P0** agora · **P1** próximo ciclo · **P2** depois · **P3** lon
 | Metas fase 2, projetos: ligar a meta a um projeto (tela da meta, conversa e fatos do Core "projetos ligados") | desenvolvido e testado em 23/11/2026 (PR `feat/metas-fase2-projetos`; migração `20261123170001` aplicada pelo Cursor) | P2 | `src/app/api/goals/[id]/projetos/*`, `src/lib/goals/load.ts` (`loadProjetos`), `src/components/MetasPage.tsx` (`PanelProjetos`), `src/lib/core/goals.ts` | some com `GOALS_ENABLED=0`; validar com pessoa logada |
 | Metas & Conquistas: conquistas, recomendações, indicadores de outros módulos, metas compartilhadas | planejado | P2 | `docs/METAS_CONQUISTAS.md` | fases 2 a 6 da especificação |
 | Casa Inteligente (GaDu Casa) | adiado (decisão do Eduardo, 22/11/2026) | — | `src/lib/modules.ts` (catálogo), `docs/CASA_INTELIGENTE.md` | sem integração real; Home Assistant recomendado |
-| Integração de saúde (Samsung Health, Health Connect) | planejado | P3 | `docs/INTEGRACOES_SAUDE.md` | PWA não lê esses dados; exige conector Android e aprovação |
+| Integração de saúde (Samsung Health, Health Connect) | planejado | P2/P3 | `docs/INTEGRACOES_SAUDE.md` | PWA não lê esses dados; exige conector Android e aprovação |
 | Logo novo (três movimentos) | bloqueado | P1 | — | aguardando o arquivo; hoje marca em texto |
 | Acessibilidade (atalho de teclado, alvos de toque, foco) | implementado | — | `GaduApp.tsx`, `globals.css`, `src/app/ux.css` | PR #10; alvos de 44 px e contraste AA auditados em 360 a 1920 px (PR #14); **48 px no celular e em telas de toque desde o UX-4 (PR #44)** |
 | Validação do PWA na Streaming Box do carro | planejado | P3 | ROADMAP do PR #1 | — |
