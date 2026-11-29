@@ -10,6 +10,7 @@ import { lerData, hojeSP, isoDia, ordinal } from "./finance/datas.ts";
 import { parseNumero } from "./goals/numero.ts";
 import { normalizarCategoria, normalizarMeio } from "./finance/lancamento.ts";
 import { parseValor } from "./finance/money.ts";
+import { mesNumero, resolverMes } from "./finance/mes-texto.ts";
 import { MAX_DEPENDENTES, calcularSalario } from "./finance/salario.ts";
 import type { Meio } from "./finance/types.ts";
 import { CATEGORIAS, MEDICOES, type Categoria, type Medicao } from "./goals/types.ts";
@@ -55,8 +56,14 @@ export type AcaoProposta =
   | { tipo: "tarefa_editar"; tarefa: string; titulo: string | null; prioridade: 1 | 2 | 3 | null; prazo: string | null; projeto: string | null }
   | { tipo: "lembrete_cancelar"; lembrete: string }
   | { tipo: "lembrete_adiar"; lembrete: string; quando: string }
-  | { tipo: "conta_paga"; conta: string }
-  | { tipo: "conta_desmarcar"; conta: string }
+  // Fase Conversa do Financeiro: mês opcional (sem mês = o atual); `valor` = o valor pago, quando a pessoa diz;
+  // `auto` = reconhecido por regra no servidor (src/lib/finance/conversa.ts), não pelo modelo: sem achar a conta, fica em silêncio.
+  | { tipo: "conta_paga"; conta: string; ano?: number; mes?: number; valor?: number; auto?: boolean }
+  | { tipo: "conta_desmarcar"; conta: string; ano?: number; mes?: number }
+  /** Lança no mês as contas fixas que ainda não têm valor, com o último valor de cada uma. `separado` = um cartão por conta. */
+  | { tipo: "conta_lancar_fixos"; ano?: number; mes?: number; itens?: string[]; exceto?: string[]; separado?: boolean; auto?: boolean }
+  /** Confirma um gasto "a confirmar" (src/lib/finance/a-confirmar.ts), com a categoria certa se a pessoa disser. */
+  | { tipo: "gasto_confirmar"; gasto: string; categoria: string | null }
   | { tipo: "conta_valor"; conta: string; valor: number; escopo: "mes" | "proximos" }
   | { tipo: "gasto_apagar"; gasto: string; valor: number | null; data: string | null }
   | { tipo: "gasto_editar"; gasto: string; de_valor: number | null; de_data: string | null; valor: number | null; categoria: string | null; descricao: string | null; meio: Meio | null; data: string | null }
@@ -92,7 +99,7 @@ export function destinoDe(v: unknown): Destino | null {
   return (DESTINOS as readonly string[]).includes(k) ? (k as Destino) : DESTINO_APELIDO[k] ?? null;
 }
 
-export const TIPOS = ["filhos_configurar", "filhos_troca", "filhos_troca_desfazer", "filhos_mudar", "filhos_mudanca_remover", "agente_apagar", "termo_bloquear", "termo_desbloquear", "lista_compra_adicionar", "lista_compra_marcar", "lista_compra_reabrir", "lista_compra_remover", "meta_criar", "meta_registrar", "meta_registro_apagar", "meta_concluir", "meta_pausar", "meta_retomar", "meta_arquivar", "meta_editar", "projeto_editar", "projeto_arquivar", "meta_marco", "meta_marco_concluir", "meta_tarefa", "meta_projeto", "meta_agenda", "tarefa_concluir", "tarefa_adiar", "tarefa_cancelar", "tarefa_reabrir", "tarefa_editar", "lembrete_cancelar", "lembrete_adiar", "conta_paga", "conta_desmarcar", "conta_valor", "gasto_apagar", "gasto_editar", "evento_editar", "evento_apagar", "memoria_aprovar", "memoria_recusar", "memoria_esquecer", "conta_criar", "receita_principal", "teto_definir", "percepcao", "peca3d_abrir", "peca3d_ajustar", "peca3d_criar", "nova_conversa", "conversa_abrir", "guia", "navegar", "projeto_criar", "agente_criar", "agente_editar", "salario_simular", "ajuste"] as const;
+export const TIPOS = ["filhos_configurar", "filhos_troca", "filhos_troca_desfazer", "filhos_mudar", "filhos_mudanca_remover", "agente_apagar", "termo_bloquear", "termo_desbloquear", "lista_compra_adicionar", "lista_compra_marcar", "lista_compra_reabrir", "lista_compra_remover", "meta_criar", "meta_registrar", "meta_registro_apagar", "meta_concluir", "meta_pausar", "meta_retomar", "meta_arquivar", "meta_editar", "projeto_editar", "projeto_arquivar", "meta_marco", "meta_marco_concluir", "meta_tarefa", "meta_projeto", "meta_agenda", "tarefa_concluir", "tarefa_adiar", "tarefa_cancelar", "tarefa_reabrir", "tarefa_editar", "lembrete_cancelar", "lembrete_adiar", "conta_paga", "conta_desmarcar", "conta_valor", "conta_lancar_fixos", "gasto_apagar", "gasto_confirmar", "gasto_editar", "evento_editar", "evento_apagar", "memoria_aprovar", "memoria_recusar", "memoria_esquecer", "conta_criar", "receita_principal", "teto_definir", "percepcao", "peca3d_abrir", "peca3d_ajustar", "peca3d_criar", "nova_conversa", "conversa_abrir", "guia", "navegar", "projeto_criar", "agente_criar", "agente_editar", "salario_simular", "ajuste"] as const;
 
 /** Instruções de agente: mantém as quebras de linha (até 2 seguidas), tira espaços sobrando. */
 const instr = (v: unknown): string | null => (typeof v === "string" ? v.replace(/\r/g, "").replace(/[ \t]+/g, " ").replace(/ ?\n ?/g, "\n").replace(/\n{3,}/g, "\n\n").trim().slice(0, 4000) : null);
@@ -126,6 +133,13 @@ function quandoFuturo(v: unknown, now: number): string | null {
 }
 
 const valorOuNulo = (v: unknown): number | null => { const n = parseValor(v); return n !== null && n > 0 ? n : null; };
+/** Mês dito ("mes": 11 ou "novembro", "ano" opcional): {ano, mes} juntos, ou nada (= o mês atual). */
+function mesDito(o: Record<string, unknown>, now: number): { ano: number; mes: number } | Record<string, never> {
+  const mes = mesNumero(o.mes);
+  if (!mes) return {};
+  const a = Number(o.ano);
+  return resolverMes(mes, Number.isInteger(a) && a >= 2000 && a <= 2100 ? a : null, hojeSP(now));
+}
 
 function validAjuste(o: Record<string, unknown>): Ajuste | null {
   const v = o.valor;
@@ -305,12 +319,21 @@ export function validAcao(raw: unknown, now = Date.now()): AcaoProposta | null {
       return lembrete ? { tipo: "lembrete_cancelar", lembrete } : null;
     }
     case "conta_paga": {
-      const conta = txt(o.conta, 80);
-      return conta ? { tipo: "conta_paga", conta } : null;
+      const conta = txt(o.conta, 80), valor = valorOuNulo(o.valor), ym = mesDito(o, now);
+      return conta ? { tipo: "conta_paga", conta, ...ym, ...(valor !== null ? { valor } : {}) } : null;
     }
     case "conta_desmarcar": {
       const conta = txt(o.conta, 80);
-      return conta ? { tipo: "conta_desmarcar", conta } : null;
+      return conta ? { tipo: "conta_desmarcar", conta, ...mesDito(o, now) } : null;
+    }
+    case "conta_lancar_fixos": {
+      const nomes = (v: unknown) => (Array.isArray(v) ? v.map((x) => txt(x, 80)).filter(Boolean).slice(0, 30) : []);
+      const itens = nomes(o.itens), exceto = nomes(o.exceto);
+      return { tipo: "conta_lancar_fixos", ...mesDito(o, now), ...(itens.length ? { itens } : {}), ...(exceto.length ? { exceto } : {}), ...(o.separado === true || o.separado === "true" ? { separado: true } : {}) };
+    }
+    case "gasto_confirmar": {
+      const gasto = txt(o.gasto, 120), cat = txt(o.categoria, 40);
+      return { tipo: "gasto_confirmar", gasto, categoria: cat ? normalizarCategoria(cat) : null };
     }
     case "conta_valor": {
       const conta = txt(o.conta, 80), valor = parseValor(o.valor);
@@ -516,8 +539,8 @@ export function acoesRules(): string {
   {"tipo":"tarefa_cancelar","tarefa":"..."} ("cancela/apaga a tarefa…"); {"tipo":"tarefa_reabrir","tarefa":"..."} (tarefa já feita ou cancelada que volta a ficar aberta);
   {"tipo":"tarefa_editar","tarefa":"nome atual","titulo":"novo título","prioridade":1,"prazo":"AAAA-MM-DD","projeto":"nome do projeto"} (só os campos que mudam; prioridade 1 alta, 2 normal, 3 baixa);
   {"tipo":"lembrete_adiar","lembrete":"...","quando":"AAAA-MM-DDTHH:MM:00-03:00"} ("me lembra daqui a 1 hora", "adia para amanhã às 9": calcule o novo horário a partir de agora, no horário de Brasília);
-  {"tipo":"conta_paga","conta":"luz"} ("paguei a luz", "a internet já foi paga": marca a conta do mês como paga);
-  {"tipo":"conta_desmarcar","conta":"luz"} ("a luz ainda não foi paga": volta a conta do mês para em aberto); {"tipo":"conta_valor","conta":"luz","valor":210.5,"escopo":"mes|proximos"} ("a luz veio 210,50 este mês"; "proximos" = deste mês até dezembro);
+  {"tipo":"conta_paga","conta":"luz","mes":11,"valor":210.5} ("paguei a luz", "a conta de internet de novembro já foi paga", "paguei a luz, veio 210,50": marca a conta fixa como paga; "mes" só se a pessoa disser o mês, "valor" só se disser quanto pagou; NUNCA vira gasto do dia a dia);
+  {"tipo":"conta_desmarcar","conta":"luz","mes":11} ("a luz ainda não foi paga": volta a conta para em aberto); {"tipo":"conta_lancar_fixos","mes":12,"exceto":["faxina"],"separado":false} ("lança os fixos de dezembro", "lança as contas fixas do mês que vem menos a faxina"; "itens":["luz","internet"] para lançar só essas; "separado":true se a pessoa quiser confirmar uma por uma): o SERVIDOR acha as contas fixas sem valor no mês e propõe o último valor de cada uma; você não escreve valores; {"tipo":"gasto_confirmar","gasto":"descrição ou vazio","categoria":"Mercado"} ("aquele gasto a confirmar era mercado", "confirma o gasto pendente": confirma um gasto marcado "a confirmar", com a categoria certa); {"tipo":"conta_valor","conta":"luz","valor":210.5,"escopo":"mes|proximos"} ("a luz veio 210,50 este mês"; "proximos" = deste mês até dezembro);
   {"tipo":"gasto_apagar","gasto":"mercado","valor":50,"data":"AAAA-MM-DD"} (apaga um gasto já lançado: nome ou categoria, e o valor ou a data se ajudarem a achar); {"tipo":"gasto_editar","gasto":"mercado","de_valor":50,"de_data":"AAAA-MM-DD","valor":55,"categoria":"Mercado","descricao":"...","meio":"pix","data":"AAAA-MM-DD"} (de_* só para achar o gasto; valor, categoria, descricao, meio e data são o que muda);
   {"tipo":"evento_editar","evento":"título atual","titulo":"novo título","inicio":"AAAA-MM-DDTHH:MM:00-03:00","fim":"AAAA-MM-DDTHH:MM:00-03:00","local":"..."} (só o que muda; sem "fim", a duração é mantida); {"tipo":"evento_apagar","evento":"título"} (eventos da agenda do Google);
   {"tipo":"memoria_aprovar","memoria":"palavras da memória pendente"} ou {"tipo":"memoria_aprovar","todas":true}; {"tipo":"memoria_recusar","memoria":"..."} (descarta uma memória pendente); {"tipo":"memoria_esquecer","memoria":"palavras do fato"} ("esquece que eu…": apaga uma memória aprovada; use as palavras da lista de memória);

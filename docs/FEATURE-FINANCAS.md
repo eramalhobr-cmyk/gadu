@@ -40,7 +40,7 @@ Primeira fatia da §10 ("Base"), aprovada pelo Eduardo, inclusive as tabelas nov
 10. **Custo.** Nada novo: perguntas e lançamentos passam pelos limites, reserva de orçamento, cota diária e liquidação do chat (fail closed). As rotas `/api/finance/*` não chamam IA e não gastam cota.
 
 ### Limitações conhecidas
-- "Paguei 120 de luz" vira **proposta de gasto**, não "marcar a conta de luz como paga" (isso é fase Conversa).
+- "Paguei 120 de luz" (valor antes do nome) continua virando proposta de gasto; "paguei a luz de 120" marca a conta (fase Conversa, abaixo).
 - Valores em `numeric(12,2)`; a interface mostra reais com centavos, arredondados nos cartões grandes.
 - A tela não foi validada em aparelho nem com pessoa logada; foi conferida em 390 px e 1280 px com dados fictícios interceptados (sem rolagem lateral, alvos de 44 px, sem erros no console).
 - Sem exportação, sem gráfico de 12 meses, sem edição de ordem dos itens (a coluna `ordem` existe).
@@ -49,6 +49,21 @@ Primeira fatia da §10 ("Base"), aprovada pelo Eduardo, inclusive as tabelas nov
 Simulador bruto → líquido (INSS/IRRF por ano, com `salario_bruto` na config), teto por categoria e acumulado do ano, depois a fase Conversa (marcar pago e lançar item fixo por texto/áudio, log, "a confirmar", regras de classificação).
 
 ---
+
+## Fase Conversa (29/11/2026) · desenvolvida, não publicada
+
+Branch `feat/financeiro-conversa` (Claude Code). O que dá para fazer **sem mudar o banco**, mais o registro atrás de um interruptor desligado.
+
+| Pedido | Como funciona | Onde |
+|---|---|---|
+| **Marcar conta paga** ("paguei a luz", "a conta de internet de novembro já foi paga", "paguei a luz, veio 210,50") | Reconhecido por regra no servidor (sem IA extra) e também pelo modelo (`conta_paga` com `mes` e `valor` opcionais). Cartão com Desfazer. Mês dito sem ano = o mais perto de hoje. Valor diferente mostra antes → depois; mês sem valor lança já pago com o último valor (ou pede o valor). Nunca vira gasto do dia a dia: a proposta de gasto é descartada quando a frase é de conta paga. Sem achar a conta e sem valor dito ("paguei o almoço"), fica em silêncio. Na tela, o toque na linha da conta já marcava. | `finance/conversa.ts`, `finance/mes-texto.ts`, `acoes-resolver.ts` |
+| **Lançar os fixos do mês** ("lança os fixos de dezembro", "do mês que vem, menos a faxina", "uma por uma") | `conta_lancar_fixos`: o servidor acha as despesas sem valor no mês e propõe o último valor dos 3 meses anteriores (atravessa o ano). Um cartão "Lançar todas" (ou um por conta com "uma por uma"; no máximo 5 por vez). Nome com termo bloqueado fica de fora, com aviso. Na tela: painel "Lançar contas fixas" em Contas, com "Lançar todas" e "Lançar" por item, ambos com Desfazer. | `finance/fixos.ts`, `FinanceiroPage.tsx`, `/api/finance/resumo` (`fixos`) |
+| **"A confirmar"** | Sem status novo: a especificação (§4.2) já usa a marca "(a confirmar)" na descrição. O modelo manda `"duvida":true` quando não sabe a categoria: o gasto vai para Outros com a marca (conta nos totais desde já). Dia a dia mostra "N gastos a confirmar" e o botão Confirmar (tira a marca). Pela conversa: `gasto_confirmar` ("aquele gasto a confirmar era mercado") troca a categoria e tira a marca, com Desfazer. | `finance/a-confirmar.ts`, `lancamento.ts`, `FinanceiroPage.tsx` |
+| **Registro (log)** | Precisa da tabela `fin_log` (migração `20261127120001_fin_log.sql`, **não aplicada**). Atrás de `FINANCE_LOG_ENABLED`, **desligado por padrão**: sem a variável nada é lido nem gravado e a tela não mostra o Registro. Ligado: cada mudança de conta (paga, em aberto, valor, lançada, removida) grava quando, por onde (tela ou conversa) e uma frase; Contas mostra as 10 últimas. Falha ao gravar o registro nunca derruba a ação. | `finance/log.ts`, `/api/finance/log`, `itens/[id]/mes` |
+
+**Migração proposta (`fin_log`), para aprovação:** aditiva, uma tabela nova com `user_id`, RLS com `(select auth.uid())`, select/insert/delete só da própria pessoa (sem UPDATE: imutável), S-05 restritiva no insert (`can_write()`), `item_id` com chave composta `(item_id, user_id)` (`on delete set null`), CHECKs de origem/ação/frase/mês, `anon` sem nada. Testes: `supabase/tests/61_fin_log.test.sql` e ajustes de contagem em 30, 60 e 85. Rollback: `drop table public.fin_log;`. Depois de aplicar: `FINANCE_LOG_ENABLED=1` na Vercel.
+
+**Fora desta fase:** regras de classificação (`fin_regras`, precisa de tabela), cobrança das pendências "me cobre depois", print/PDF/extrato e deduplicação.
 
 ## 1. O que a feature resolve
 

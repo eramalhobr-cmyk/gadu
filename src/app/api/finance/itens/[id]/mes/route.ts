@@ -3,6 +3,7 @@ import { idsParaMarcar } from "@/lib/finance/pagamento";
 import { IdParam, ItemMesBody } from "@/lib/finance/schemas";
 import { dbFail, financeGuard, invalid, notFound, ok, readJson } from "../../../_guard";
 import { gravarMeses } from "../../../_itens";
+import { acaoDoMes, financeLogEnabled, fraseLog, registrarLog } from "@/lib/finance/log";
 
 export const dynamic = "force-dynamic";
 
@@ -15,19 +16,31 @@ export async function PUT(request: Request, ctx: { params: Promise<{ id: string 
   if (!id.success) return invalid("Item inválido.");
   const p = ItemMesBody.safeParse(await readJson(request));
   if (!p.success) return invalid("Confira o mês e o valor.");
-  const { ano, mes, valor, pago, via_reserva, nota, escopo } = p.data;
+  const { ano, mes, valor, pago, via_reserva, nota, escopo, origem } = p.data;
   const db = g.a.supabase;
   const uid = g.a.user.id;
 
   let itens;
   try { itens = (await loadMes(db, uid, ano, mes)).itens; } catch { return dbFail(null); }
-  if (!itens.some((i) => i.id === id.data)) return notFound();
+  const item = itens.find((i) => i.id === id.data);
+  if (!item) return notFound();
+  // Registro (FINANCE_LOG_ENABLED, desligado por padrão): depois de gravar, uma frase com quando e por onde.
+  let existia = true;
+  if (financeLogEnabled() && valor !== undefined && valor !== 0) {
+    const r = await db.from("fin_item_meses").select("item_id").eq("item_id", id.data).eq("ano", ano).eq("mes", mes).maybeSingle();
+    existia = Boolean(r.data);
+  }
+  const logar = async () => {
+    const acao = acaoDoMes({ valor, pago }, existia);
+    if (acao) await registrarLog(db, uid, { origem, acao, frase: fraseLog(acao, item.nome, ano, mes, valor || undefined), itemId: id.data, ano, mes });
+  };
 
   // 1. Valor: 0 remove o item do mês (ou dos próximos); > 0 grava mantendo o estado das linhas que já existem.
   if (valor === 0) {
     const del = db.from("fin_item_meses").delete().eq("item_id", id.data).eq("ano", ano);
     const { error } = await (escopo === "proximos" ? del.gte("mes", mes) : del.eq("mes", mes));
     if (error) return dbFail(error);
+    await logar();
     return ok({ ok: true, atualizados: [id.data] });
   }
   if (valor !== undefined) {
@@ -54,6 +67,7 @@ export async function PUT(request: Request, ctx: { params: Promise<{ id: string 
     if (error) return dbFail(error);
     for (const r of (data ?? []) as { item_id: string }[]) atualizados.add(r.item_id);
   }
+  await logar();
   return ok({ ok: true, atualizados: [...atualizados] });
 }
 

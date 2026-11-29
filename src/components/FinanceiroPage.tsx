@@ -6,6 +6,9 @@ import { formatBRL, formatBRLRound } from "@/lib/finance/money";
 import type { ItemComMes } from "@/lib/finance/month";
 import type { PrevisaoRecebimento } from "@/lib/finance/previsao";
 import type { ResumoMensal } from "@/lib/finance/summary";
+import { totalFixos, type PropostaFixos } from "@/lib/finance/fixos";
+import { ehAConfirmar, semMarca } from "@/lib/finance/a-confirmar";
+import type { LogEntrada } from "@/lib/finance/log";
 import { CATEGORIAS, GRUPOS, MEIOS, MEIO_LABEL, MESES, type Config, type Gasto, type Meio } from "@/lib/finance/types";
 import { ConfirmCard } from "./ConfirmCard";
 import { Bars, Kpi, KpiRow, Meter, PainelHead, Ring, Spark } from "./charts";
@@ -16,7 +19,7 @@ import { EmptyState, Field, ModuleScreen, Panel, PrimaryAction } from "./kit";
 import { showUndo } from "@/lib/undo";
 import { Icon, todayKey } from "./ui";
 
-type Payload = { enabled: boolean; config: Config; configSalva: boolean; itens: ItemComMes[]; gastos: Gasto[]; resumo: ResumoMensal; previsao: PrevisaoRecebimento | null };
+type Payload = { enabled: boolean; config: Config; configSalva: boolean; itens: ItemComMes[]; gastos: Gasto[]; resumo: ResumoMensal; previsao: PrevisaoRecebimento | null; fixos?: PropostaFixos; registro?: boolean };
 type Tab = "contas" | "dia" | "tetos" | "salario";
 type Filtro = "todas" | "aberto" | "pagas";
 
@@ -89,7 +92,7 @@ export function FinanceiroPage() {
               <button role="tab" id="tab-salario" aria-selected={tab === "salario"} aria-controls="pn-salario" onClick={() => setTab("salario")}>Salário</button>
             </div>
             {tab === "contas"
-              ? <div role="tabpanel" id="pn-contas" aria-labelledby="tab-contas" className="stack"><Contas data={data} ano={ano} mes={mes} run={run} /><ConfigPanel data={data} run={run} /></div>
+              ? <div role="tabpanel" id="pn-contas" aria-labelledby="tab-contas" className="stack">{data.fixos && data.fixos.itens.length > 0 && <LancarFixos fixos={data.fixos} run={run} />}<Contas data={data} ano={ano} mes={mes} run={run} />{data.registro && <Registro versao={data} />}<ConfigPanel data={data} run={run} /></div>
               : tab === "dia"
                 ? <div role="tabpanel" id="pn-dia" aria-labelledby="tab-dia" className="stack"><DiaADia data={data} ano={ano} mes={mes} isAtual={isAtual} run={run} /></div>
                 : tab === "tetos"
@@ -347,6 +350,53 @@ function ConfigPanel({ data, run }: { data: Payload; run: Run }) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
+/** Contas fixas sem valor neste mês, com o último valor de cada uma (fase Conversa). Lança todas ou uma por uma, com Desfazer. */
+function LancarFixos({ fixos, run }: { fixos: PropostaFixos; run: Run }) {
+  const [busy, setBusy] = useState(false);
+  const { ano, mes } = fixos.alvo;
+  const gravar = (itemId: string, valor: number) => api(`/api/finance/itens/${itemId}/mes`, { method: "PUT", body: JSON.stringify({ ano, mes, valor, escopo: "mes", origem: "tela" }) });
+  const tirar = (itemId: string) => api(`/api/finance/itens/${itemId}/mes`, { method: "PUT", body: JSON.stringify({ ano, mes, valor: 0, origem: "tela" }) });
+  async function seq(ids: string[], f: (id: string) => Promise<{ ok: boolean; json: Record<string, unknown> }>) {
+    let ultimo = { ok: true, json: {} as Record<string, unknown> };
+    for (const id of ids) { ultimo = await f(id); if (!ultimo.ok) break; }
+    return ultimo;
+  }
+  async function todas() {
+    setBusy(true);
+    const ids = fixos.itens.map((i) => i.itemId);
+    const valor = new Map(fixos.itens.map((i) => [i.itemId, i.valor]));
+    await run(seq(ids, (id) => gravar(id, valor.get(id)!)), `${ids.length} contas lançadas.`, () => seq(ids, tirar));
+    setBusy(false);
+  }
+  return (
+    <Panel title="Lançar contas fixas" icon="plus" action={fixos.itens.length > 1 ? <button className="btn btn-sm btn-pri" disabled={busy} onClick={todas}>{busy ? "Lançando…" : "Lançar todas"}</button> : undefined}>
+      <p className="muted small">Sem valor em {MESES[mes - 1]}: {fixos.itens.length === 1 ? "1 conta" : `${fixos.itens.length} contas`}, {formatBRL(totalFixos(fixos.itens))} pelo último valor. Também dá para falar: “lança os fixos do mês”.</p>
+      <div className="rows">
+        {fixos.itens.map((i) => (
+          <div key={i.itemId} className="fin-row">
+            <div className="grow"><span className="t">{i.nome}</span><span className="s">{i.grupo} · valor de {String(i.de.mes).padStart(2, "0")}/{i.de.ano}</span></div>
+            <span className="fin-num">{formatBRL(i.valor)}</span>
+            <button className="btn btn-sm" disabled={busy} onClick={() => run(gravar(i.itemId, i.valor), "Conta lançada.", () => tirar(i.itemId))} aria-label={`Lançar ${i.nome}, ${formatBRL(i.valor)}`}>Lançar</button>
+          </div>
+        ))}
+      </div>
+    </Panel>
+  );
+}
+
+/** Registro das últimas mudanças nas contas (FINANCE_LOG_ENABLED). Some quando não há nada. */
+function Registro({ versao }: { versao: unknown }) {
+  const [log, setLog] = useState<LogEntrada[] | null>(null);
+  useEffect(() => { void api("/api/finance/log").then((r) => setLog(r.ok && Array.isArray(r.json.log) ? (r.json.log as LogEntrada[]) : [])); }, [versao]);
+  if (!log?.length) return null;
+  const quando = (iso: string) => new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  return (
+    <Panel title="Registro" icon="book">
+      <ul className="plist">{log.slice(0, 10).map((e) => <li key={e.id}><span>{quando(e.created_at)} · {e.frase}{e.origem === "conversa" ? " · pela conversa" : ""}</span></li>)}</ul>
+    </Panel>
+  );
+}
+
 function DiaADia({ data, ano, mes, isAtual, run }: { data: Payload; ano: number; mes: number; isAtual: boolean; run: Run }) {
   const [valor, setValor] = useState("");
   const [cat, setCat] = useState<string>("Mercado");
@@ -365,6 +415,12 @@ function DiaADia({ data, ano, mes, isAtual, run }: { data: Payload; ano: number;
     setBusy(false);
     if (ok) { setValor(""); setDesc(""); }
   }
+  // "A confirmar": confirmar mantém a categoria e tira a marca; para trocar a categoria, edite o gasto (ou diga na conversa).
+  const confirmar = (g: Gasto) => {
+    const patchGasto = (body: Record<string, unknown>) => api(`/api/finance/gastos/${g.id}`, { method: "PATCH", body: JSON.stringify(body) });
+    return run(patchGasto({ descricao: semMarca(g.descricao) }), "Gasto confirmado.", () => patchGasto({ descricao: g.descricao }));
+  };
+  const pendentes = data.gastos.filter((g) => ehAConfirmar(g.descricao)).length;
   const porDia = useMemo(() => {
     const m = new Map<number, Gasto[]>();
     for (const g of data.gastos) m.set(g.dia, [...(m.get(g.dia) ?? []), g]);
@@ -387,6 +443,7 @@ function DiaADia({ data, ano, mes, isAtual, run }: { data: Payload; ano: number;
         <p className="muted small">Também dá para falar: “gastei 45 no mercado no pix”. O GaDu prepara o lançamento e você confirma.</p>
       </Panel>
       <Panel title="Gastos do mês" icon="coin">
+        {pendentes > 0 && <p className="fin-warn" role="note"><Icon name="bell" size={16} />{pendentes === 1 ? "1 gasto a confirmar" : `${pendentes} gastos a confirmar`}: confira a categoria e toque em Confirmar.</p>}
         {data.gastos.length === 0 ? (
           <EmptyState icon="coin" title="Nenhum gasto neste mês" text="Lance acima ou fale com o GaDu." phrase="Gastei 45 no mercado no pix" />
         ) : porDia.map(([d, lista]) => (
@@ -396,7 +453,8 @@ function DiaADia({ data, ano, mes, isAtual, run }: { data: Payload; ano: number;
               {lista.map((g) => (
                 <div key={g.id}>
                   <div className="fin-row">
-                    <div className="grow"><span className="t">{g.descricao || g.categoria}</span><span className="s">{g.categoria} · {MEIO_LABEL[g.meio]}{g.meio === "credito" && data.resumo.credito.naFatura ? " · já na fatura" : ""}{g.origem !== "manual" ? ` · ${g.origem}` : ""}</span></div>
+                    <div className="grow"><span className="t">{semMarca(g.descricao) || g.categoria}{ehAConfirmar(g.descricao) && <em className="fin-pend"> · a confirmar</em>}</span><span className="s">{g.categoria} · {MEIO_LABEL[g.meio]}{g.meio === "credito" && data.resumo.credito.naFatura ? " · já na fatura" : ""}{g.origem !== "manual" ? ` · ${g.origem}` : ""}</span></div>
+                    {ehAConfirmar(g.descricao) && <button className="btn btn-sm" onClick={() => confirmar(g)} aria-label={`Confirmar gasto de ${formatBRL(g.valor)} em ${g.categoria}`}>Confirmar</button>}
                     <button className="fin-val fin-num" aria-expanded={editando === g.id} aria-label={`Editar gasto de ${formatBRL(g.valor)}, ${g.categoria}`} onClick={() => setEditando(editando === g.id ? null : g.id)}>{formatBRL(g.valor)}</button>
                   </div>
                   {editando === g.id && <GastoEditor g={g} run={run} onClose={() => setEditando(null)} />}

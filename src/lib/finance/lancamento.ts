@@ -3,6 +3,7 @@
 import { hojeSP, isoDia, lerData, ordinal } from "./datas.ts";
 import { parseValor } from "./money.ts";
 import { CATEGORIAS, type Meio } from "./types.ts";
+import { comMarca } from "./a-confirmar.ts";
 
 export type GastoProposta = { valor: number; categoria: string; descricao: string; meio: Meio; data: string };
 
@@ -37,7 +38,7 @@ export function normalizarMeio(v: unknown): Meio {
  * Proposta válida: valor positivo; data AAAA-MM-DD existente, de até 1 ano atrás até hoje (padrão: hoje, em Brasília).
  * Devolve null se o valor ou a data forem inválidos (o app não propõe nada em vez de adivinhar).
  */
-export function validGasto(o: { valor?: unknown; categoria?: unknown; descricao?: unknown; meio?: unknown; data?: unknown }, now: number = Date.now()): GastoProposta | null {
+export function validGasto(o: { valor?: unknown; categoria?: unknown; descricao?: unknown; meio?: unknown; data?: unknown; duvida?: unknown }, now: number = Date.now()): GastoProposta | null {
   const valor = parseValor(o.valor);
   if (valor === null) return null;
   const hoje = hojeSP(now);
@@ -50,5 +51,7 @@ export function validGasto(o: { valor?: unknown; categoria?: unknown; descricao?
     data = d;
   }
   const descricao = typeof o.descricao === "string" ? o.descricao.replace(/\s+/g, " ").trim().slice(0, 120) : "";
+  // Classificação em dúvida (fase Conversa): entra em "Outros" com a marca "(a confirmar)" e vai para a lista de pendências.
+  if (o.duvida === true || o.duvida === "true") return { valor, categoria: "Outros", descricao: comMarca(descricao), meio: normalizarMeio(o.meio), data: isoDia(data) };
   return { valor, categoria: normalizarCategoria(o.categoria), descricao, meio: normalizarMeio(o.meio), data: isoDia(data) };
 }

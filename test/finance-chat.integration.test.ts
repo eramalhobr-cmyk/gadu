@@ -517,3 +517,54 @@ test("pesquisa de mercado usa a cota e o orçamento do chat e descarta metadados
   assert.deepEqual(eventos.find((e) => e.t === "done"), { t: "done", memories: 0 });
   assert.equal(log.writes.length, 0);
 });
+
+// ---- Fase Conversa do Financeiro: "paguei a luz", "lança os fixos" (reconhecidos por regra; só propõem) ----
+const mesAnterior = () => (HOJE.mes === 1 ? { ano: HOJE.ano - 1, mes: 12 } : { ano: HOJE.ano, mes: HOJE.mes - 1 });
+const proximo = () => (HOJE.mes === 12 ? { ano: HOJE.ano + 1, mes: 1 } : { ano: HOJE.ano, mes: HOJE.mes + 1 });
+
+test("conversa: 'já paguei o aluguel do mês passado' vira cartão daquele mês, sem o modelo propor, e nada é gravado", async () => {
+  const ant = mesAnterior();
+  (store.fin_item_meses as Row[]).push({ item_id: "i2", user_id: A, ano: ant.ano, mes: ant.mes, valor: 1450, pago: false, via_reserva: false, nota: null });
+  modelText = "Certo!";
+  const events = await chat("já paguei o aluguel do mês passado");
+  assert.deepEqual(eventosDe(events), [{ kind: "conta_paga", itemId: "i2", nome: "Aluguel", valor: 1450, ano: ant.ano, mes: ant.mes }]);
+  assert.equal(log.writes.length, 0, "nada gravado antes de confirmar");
+});
+
+test("conversa: 'paguei a luz de 210' não vira gasto; sem conta luz, avisa; conta de B nunca aparece", async () => {
+  modelText = `Preparei.\n<<<META>>>\n${JSON.stringify({ gastos: [{ valor: 210, categoria: "Casa", descricao: "luz" }] })}`;
+  const events = await chat("paguei a luz de 210");
+  assert.equal(events.find((e) => e.t === "gastos"), undefined, "a proposta de gasto é descartada");
+  assert.equal(events.find((e) => e.t === "acoes"), undefined);
+  assert.ok(events.some((e) => e.t === "notice" && /Não achei a conta "luz"/.test(e.text ?? "")));
+  sessionUser = A; log = { tables: [], writes: [] };
+  const ev2 = await chat("paguei a SEGREDO-B conta");
+  assert.equal(ev2.find((e) => e.t === "acoes"), undefined, "a conta de B não é achada");
+  assert.ok(!JSON.stringify(ev2).includes("7777"));
+});
+
+test("conversa: 'lança os fixos do mês que vem' propõe as contas de A com o último valor; bloqueada fica de fora; nada gravado", async () => {
+  const p = proximo();
+  modelText = "Vou preparar.";
+  const events = await chat("lança os fixos do mês que vem");
+  const items = eventosDe(events);
+  assert.equal(items.length, 1);
+  assert.equal(items[0].kind, "fixos_lancar");
+  assert.equal(items[0].ano, p.ano);
+  assert.equal(items[0].mes, p.mes);
+  assert.deepEqual(items[0].itens, [{ itemId: "i2", nome: "Aluguel", valor: 1500 }], "só a conta de A sem termo bloqueado");
+  assert.ok(events.some((e) => e.t === "notice" && /regra de privacidade/.test(e.text ?? "")));
+  assert.ok(!JSON.stringify(events).includes("SEGREDO-B") && !JSON.stringify(events).includes("Acme"));
+  assert.equal(log.writes.length, 0);
+});
+
+test("conversa: lançar fixos um por um vira um cartão por conta; FINANCE_ENABLED=0 desliga", async () => {
+  (store.fin_itens as Row[]).push({ id: "i4", user_id: A, tipo: "despesa", grupo: "Moradia", nome: "Internet", nota: null, ordem: 1, dia: 12, dia_estimado: false, movivel: false, nao_caixa: false, cartao_id: null, segue_id: null });
+  (store.fin_item_meses as Row[]).push({ item_id: "i4", user_id: A, ano: HOJE.ano, mes: HOJE.mes, valor: 99.9, pago: true, via_reserva: false, nota: null });
+  modelText = "Ok.";
+  const events = await chat("lança as contas fixas do mês que vem, uma por uma");
+  assert.deepEqual(eventosDe(events).map((a) => [a.kind, a.itens.length, a.itens[0].nome]), [["fixos_lancar", 1, "Aluguel"], ["fixos_lancar", 1, "Internet"]]);
+  process.env.FINANCE_ENABLED = "0";
+  const off = await chat("lança os fixos do mês que vem");
+  assert.equal(off.find((e) => e.t === "acoes"), undefined);
+});
