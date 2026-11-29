@@ -1,5 +1,20 @@
 # GaDu · Diário de bordo entre IAs
 
+## 29/11/2026 · 17:59 · Claude Code · Onda 1 (5 frentes em paralelo)
+
+Prioridades em ondas no topo do [ROADMAP](../ROADMAP.md). Publicados #141 (consumo por pessoa), #142 (Lembretes), #143 (Investimentos · Sinais) e #145 (Financeiro pela conversa). #146 (Design System etapa 2) também publicado. **Onda 1 completa.**
+
+**Esperam aprovação do Eduardo (nada aplicado):**
+- `20261127120001_fin_log.sql`, depois `FINANCE_LOG_ENABLED=1`.
+- Funções `server_budget_limits` e `server_set_user_budget` (SQL no PR #141).
+- `20261125090001_orcamento_fala.sql` do Codex, depois `SPEECH_ENABLED=1`.
+
+**Atenção:**
+- Os testes de banco `30_isolamento`, `60_financas` e `85_s05` contam tabelas. Quem criar tabela nova precisa ajustar esses números.
+- O Yahoo Finance não tem contrato e pode limitar pedidos vindos da Vercel. Nos EUA não há reserva.
+- O teste visual `design-390` falha localmente igual no `main` (referência commitada). Conferir no CI.
+- O reconhecimento por regra de "paguei X" merece revisão de outra IA, para evitar falso positivo.
+
 ## 24/11/2026 · 23:48 · Codex · Resumos do Hoje
 
 A branch `feat/hoje-resumos` acrescenta gastos do dia a dia de até seis meses do ano corrente e os dois limites por categoria com maior uso no mês. O bloco Progresso agrupa metas por situação com o resumo já consultado. A pessoa pode usar a home com a conta vazia. Os painéis usam endpoints existentes, com sessão e sem gravações. Cubra a tela larga com dados e a tela móvel vazia em `e2e/auth.e2e.cjs`.
