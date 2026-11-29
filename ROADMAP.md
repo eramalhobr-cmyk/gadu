@@ -1,5 +1,16 @@
 # GaDu · Roadmap
 
+## Próximo ciclo P1 · Saúde e bem-estar (decisão de 28/11/2026)
+
+- [ ] Revisar PRs #137 e #139, conferir a branch `feat/hoje-resumos`, CI, voz/agenda no aparelho e cotações com sessão. Não confundir testes automatizados com validação real.
+- [ ] Saúde-0: ADR de privacidade e ameaça, consentimento específico, modelo de dados e critérios de aceitação; revisão cruzada antes de persistir dados de saúde.
+- [ ] Saúde-1: módulo Pessoal → Saúde e bem-estar, inicialmente desativado por feature flag; registro manual de peso, medidas, alimentação, hidratação, sintomas e medicamentos prescritos (incluindo tirzepatida/Mounjaro), histórico e lembretes privados. Voz e texto com confirmação única e desfazer; dados sensíveis fora do chat geral.
+- [ ] Saúde-2: gráficos, metas, resumo privado, exportação/exclusão, consultas e exames; alertas de segurança sem diagnóstico, prescrição ou ajuste de dose. Integração com Hoje só opt-in e discreta.
+- [ ] Saúde-3: importação manual/CSV e, posteriormente, Health Connect/Samsung Health com permissões mínimas e aprovação própria para app nativo.
+- [ ] Testes unitários, integração, RLS A×B, revogação, duplicidade de lembretes, red flags, privacidade de logs/IA/push/cache, build, CI e E2E mobile/desktop. Migração, ativação e eventual envio de saúde à IA são alto risco e exigem revisão e aprovação específica conforme AGENTS.md.
+
+Especificação: [Integrações de saúde](docs/INTEGRACOES_SAUDE.md). Estado: planejado; não publicado.
+
 ## Próximo ciclo · painéis e acompanhamento
 
 1. **Publicado:** despesas pagas e a pagar, variação diária das ações e histórico da brapi ajustado ao plano (PR #139). Conferir as cotações e horários com sessão em produção.
@@ -550,7 +561,7 @@ Estágio: **publicada** em 22/11/2026 às 18:33 (Brasília), PR #30, merge `901e
 - [ ] Validar com pessoa logada, em aparelho
 - [ ] Depois: conquistas, recomendações, hábito simples, vínculo com projetos e agenda, indicadores do Financeiro, metas compartilhadas
 - [ ] Casa Inteligente (GaDu Casa): **adiada por decisão do Eduardo (22/11/2026)**. Quando retomar, o caminho recomendado é o Home Assistant como camada (Tuya pelo Smart Life; Alexa continua por cima), ver docs/CASA_INTELIGENTE.md
-- [ ] Saúde: Samsung Health e Health Connect por conector Android desacoplado, depois de importação manual (docs/INTEGRACOES_SAUDE.md). App nativo exige aprovação específica
+- [ ] Saúde e bem-estar: próximo ciclo P1 (ver topo); entrada manual, alimentação e medicamentos primeiro, depois Samsung Health e Health Connect. App nativo exige aprovação específica
 - [ ] 3D Studio: ver "3D Studio · plano por fases" acima e [docs/FEATURE-3D.md](docs/FEATURE-3D.md)
 - [ ] Agent Office Studio: agentes que criam sites, aplicações web e PWAs, com execução isolada e aprovação; sem app nativo Android/iOS nesta fase
 - [ ] Voz e texto em todos os módulos novos (decisão oficial)
