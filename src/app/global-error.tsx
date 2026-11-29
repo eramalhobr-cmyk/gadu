@@ -15,7 +15,7 @@ export default function GlobalError({ error, reset }: { error: Error; reset: () 
             <span className="brand">GaDu</span>
             <h1>O GaDu não conseguiu abrir</h1>
             <p className="muted">Tente de novo em instantes. Seus dados estão salvos.</p>
-            <div className="row" style={{ justifyContent: "center" }}>
+            <div className="row jc-center">
               <button className="btn btn-pri" onClick={reset}>Tentar de novo</button>
               <a className="btn" href="/app">Recarregar</a>
             </div>

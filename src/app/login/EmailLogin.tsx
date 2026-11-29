@@ -35,11 +35,9 @@ export function EmailLogin() {
     setMode("sent");
   }
 
-  const box = { display: "flex", flexDirection: "column" as const, gap: 10, width: "min(100%, 340px)" };
-
   if (mode === "sent") {
     return (
-      <div style={box}>
+      <div className="auth-form">
         <div className="notice" role="status">
           Se este e-mail tiver acesso, um link de entrada chega em instantes. Abra o link <b>neste mesmo aparelho e navegador</b>. Confira também o spam.
         </div>
@@ -49,7 +47,7 @@ export function EmailLogin() {
   }
 
   return (
-    <form onSubmit={mode === "password" ? signIn : sendLink} style={box}>
+    <form onSubmit={mode === "password" ? signIn : sendLink} className="auth-form">
       <label className="sr" htmlFor="email">E-mail</label>
       <input id="email" className="field" type="email" inputMode="email" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="next" required placeholder="seu@gmail.com" value={email} onChange={(e) => setEmail(e.target.value)} />
       {mode === "password" && (

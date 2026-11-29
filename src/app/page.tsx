@@ -50,7 +50,7 @@ export default async function Home() {
           <a href="#como">Como funciona</a>
           <a href="#privacidade">Privacidade</a>
         </nav>
-        <span className="row" style={{ gap: 4, flexWrap: "nowrap" }}>
+        <span className="row nowrap gap-1">
           <ThemeToggle />
           <a className="btn btn-sm btn-pri" href={cta.href}>{cta.label}</a>
         </span>
@@ -119,7 +119,7 @@ export default async function Home() {
               <div className="bub u">Como está o meu dia?</div>
               <div className="bub b"><span className="via">GaDu</span>Três compromissos, o primeiro às 9h. Há uma janela livre das 15h às 17h30.</div>
             </div>
-            <div className="assist-composer"><span className="round"><Icon name="mic" /></span><span className="field muted" style={{ display: "flex", alignItems: "center" }}>Pergunte ou peça algo</span><span className="round pri"><Icon name="send" /></span></div>
+            <div className="assist-composer"><span className="round"><Icon name="mic" /></span><span className="field muted flex-mid">Pergunte ou peça algo</span><span className="round pri"><Icon name="send" /></span></div>
           </div>
         </section>
 
@@ -224,7 +224,7 @@ function PhoneMock() {
   return (
     <div className="lp-phone on-dark" aria-hidden="true">
       <div className="lp-phone-screen">
-        <div className="mono muted" style={{ fontSize: 9 }}>QUINTA-FEIRA, 12 DE NOVEMBRO</div>
+        <div className="mono muted fs-9">QUINTA-FEIRA, 12 DE NOVEMBRO</div>
         <div className="lp-phone-hello">Bom dia.</div>
         <div className="lp-phone-bar"><span className="lp-phone-mic"><Icon name="mic" size={14} /></span><span className="muted">Fale com o GaDu…</span></div>
         <div className="lp-phone-card hot"><b>Insights do GaDu</b><span>Janela livre das 15:00 às 17:30: boa hora para foco.</span></div>

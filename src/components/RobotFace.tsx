@@ -43,7 +43,7 @@ function Visual({ mode, compact = false, label }: { mode: FaceMode; compact?: bo
     if (engine.current) engine.current.mode = mode;
   }, [mode]);
 
-  return <canvas ref={canvas} role={label ? "img" : undefined} aria-label={label || undefined} aria-hidden={label ? undefined : true} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", display: "block" }} />;
+  return <canvas ref={canvas} role={label ? "img" : undefined} aria-label={label || undefined} aria-hidden={label ? undefined : true} className="canvas-fill" />;
 }
 
 /** Avatar oficial do GaDu: a ilustração + uma camada animada que reage à voz (escutar, pensar, falar). */
