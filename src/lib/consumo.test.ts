@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { falta, intervaloMes, lerPaginado, MesSchema, mesDe, minutos, pctUsado, porMes, porMotor, porPessoa, porTipo, quantidade, rotuloMes, somarMes, total, ultimosMeses, usd, type LinhaUso } from "./consumo.ts";
+import { falta, intervaloMes, lerPaginado, MesSchema, mesDe, minutos, pctUsado, porMes, porMotor, porPessoa, porTipo, quantidade, rotuloMes, somarMes, total, ultimosMeses, usd, lerTeto, perguntaTeto, TetoPatchSchema, TETO_MAX, type LinhaUso } from "./consumo.ts";
 
 const l = (kind: string, cost: number | string, extra: Partial<LinhaUso> = {}): LinhaUso => ({
   provider: "gateway", model: "modelo-a", kind, input_tokens: 10, output_tokens: 5, cost_usd: cost, created_at: "2026-11-10T12:00:00Z", ...extra,
@@ -97,4 +97,46 @@ test("leitura em páginas: junta, para no fim e no limite, erro vira null", asyn
   assert.equal(parcial?.linhas.length, 20);
   assert.equal(parcial?.completo, false);
   assert.equal(await lerPaginado(async () => ({ data: null, error: new Error("x") })), null);
+});
+
+const UID = "00000000-0000-4000-8000-0000000000aa";
+
+test("PATCH do teto: aceita 0 a 1000 com até 2 casas, ou null", () => {
+  for (const limite of [0, 0.01, 12.5, 999.99, TETO_MAX, null]) {
+    assert.ok(TetoPatchSchema.safeParse({ userId: UID, limite }).success, `aceita ${limite}`);
+  }
+});
+
+test("PATCH do teto: recusa fora do intervalo, 3 casas, texto, id ruim e campo extra", () => {
+  const ruins: unknown[] = [
+    { userId: UID, limite: -0.01 },
+    { userId: UID, limite: 1000.01 },
+    { userId: UID, limite: 1.234 },
+    { userId: UID, limite: "10" },
+    { userId: UID, limite: Number.NaN },
+    { userId: UID, limite: Number.POSITIVE_INFINITY },
+    { userId: UID },
+    { userId: "nao-e-uuid", limite: 1 },
+    { userId: UID, limite: 1, extra: true },
+    null,
+  ];
+  for (const b of ruins) assert.equal(TetoPatchSchema.safeParse(b).success, false, JSON.stringify(b));
+});
+
+test("lerTeto: vírgula ou ponto, com ou sem US$", () => {
+  assert.equal(lerTeto("12,50"), 12.5);
+  assert.equal(lerTeto("US$ 7"), 7);
+  assert.equal(lerTeto("3.5"), 3.5);
+  assert.equal(lerTeto("1.000,00"), 1000);
+  assert.equal(lerTeto("0"), 0);
+  assert.equal(lerTeto(""), null);
+  assert.equal(lerTeto("abc"), null);
+  assert.equal(lerTeto("-1"), null);
+  assert.equal(lerTeto("1000,01"), null);
+  assert.equal(lerTeto("1,234"), null);
+});
+
+test("perguntaTeto: confirmação curta", () => {
+  assert.equal(perguntaTeto("Pessoa Teste", 12.5), "Mudar o teto de Pessoa Teste para US$ 12,50?");
+  assert.equal(perguntaTeto("Pessoa Teste", null), "Voltar o teto de Pessoa Teste ao padrão?");
 });

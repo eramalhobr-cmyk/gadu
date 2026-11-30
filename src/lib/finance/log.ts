@@ -1,5 +1,5 @@
 // Registro (log) das mudanças nas contas (fase Conversa, §3.1 "Registro"): quando, por onde (tela ou conversa) e uma frase curta.
-// Depende da tabela fin_log (migração 20261127120001, ainda NÃO aplicada em produção). Por isso fica atrás de FINANCE_LOG_ENABLED,
+// Depende da tabela fin_log (migração 20261127120001, aplicada em produção em 30/11/2026). Por isso fica atrás de FINANCE_LOG_ENABLED,
 // DESLIGADO por padrão: sem a variável, nada é lido nem gravado e a tela não mostra o Registro. Falha ao gravar nunca derruba a ação.
 import type { SessionDb } from "../core/types.ts";
 import { formatBRL } from "./money.ts";
@@ -8,7 +8,7 @@ export type LogAcao = "conta_paga" | "conta_aberta" | "conta_valor" | "conta_lan
 export type LogOrigem = "tela" | "conversa";
 export type LogEntrada = { id: string; origem: LogOrigem; acao: LogAcao; frase: string; ano: number | null; mes: number | null; created_at: string };
 
-/** Ligado só com FINANCE_LOG_ENABLED=1 (ou true/on/sim). O padrão é desligado porque a tabela ainda não existe em produção. */
+/** Ligado só com FINANCE_LOG_ENABLED=1 (ou true/on/sim). O padrão é desligado (em produção está ligado desde 30/11/2026). */
 export function financeLogEnabled(env: Record<string, string | undefined> = process.env): boolean {
   return ["1", "true", "on", "sim", "yes"].includes((env.FINANCE_LOG_ENABLED ?? "").trim().toLowerCase());
 }

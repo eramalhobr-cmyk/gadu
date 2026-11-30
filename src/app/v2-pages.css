@@ -510,3 +510,7 @@ button.pj-card:hover { border-color: color-mix(in srgb, var(--c) 55%, transparen
 .adm-consumo > summary::-webkit-details-marker { display: none; }
 .adm-consumo[open] { display: flex; flex-direction: column; gap: var(--s-2); padding-bottom: var(--s-3); }
 .adm-consumo .tnum, .uso-det .tnum { white-space: nowrap; }
+.adm-consumo .teto-abrir { align-self: flex-start; min-height: 44px; }
+.adm-consumo .teto-form { display: flex; flex-direction: column; gap: var(--s-2); padding: var(--s-3); border: 1px solid var(--line); border-radius: var(--r-md); }
+.adm-consumo .teto-form .btn { min-height: 44px; }
+.adm-consumo .teto-form .field { max-width: 220px; }
