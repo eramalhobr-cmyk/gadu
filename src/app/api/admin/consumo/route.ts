@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { serverConfig } from "@/lib/config";
-import { intervaloMes, lerPaginado, MesSchema, mesDe, porPessoa, total, type LinhaUso, type Pessoa } from "@/lib/consumo";
+import { intervaloMes, lerPaginado, MesSchema, mesDe, porPessoa, TetoPatchSchema, total, type LinhaUso, type Pessoa } from "@/lib/consumo";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { adminOnly } from "../_admin";
 
@@ -11,8 +11,8 @@ const Query = z.object({ mes: MesSchema.optional() }).strict();
 
 // Consumo de IA do mês por pessoa (por tipo e motor), teto e % usado. Só administrador.
 // Privacidade: a pessoa aparece só por nome e e-mail; nada de conversa, texto ou outro dado.
-// O teto individual mora em private.user_budget, fora da API. Ele só é lido pela função
-// server_budget_limits (proposta, ainda sem migração); sem ela, mostra o teto padrão do servidor.
+// O teto individual mora em private.user_budget, fora da API. Ele é lido pela função
+// server_budget_limits (migração 20261130120001); se ela falhar, mostra o teto padrão do servidor.
 export async function GET(request: Request) {
   const a = await adminOnly();
   if (!a) return NextResponse.json({ error: "forbidden" }, { status: 403 });
@@ -59,6 +59,29 @@ export async function GET(request: Request) {
   const lista = porPessoa(lidas.linhas, pessoas, tetos, tetoFonte === "banco" ? null : serverConfig().monthlyBudgetUsd);
   return NextResponse.json(
     { mes, total: total(lidas.linhas), pessoas: lista, tetoFonte, completo: lidas.completo },
+    { headers: { "cache-control": "no-store" } },
+  );
+}
+
+// Muda o teto mensal próprio de uma pessoa (US$ 0 a 1000) ou, com limite null, volta ao padrão. Só administrador.
+// A reserva de IA (server_reserve_ai_budget) passa a usar o valor novo na próxima chamada.
+export async function PATCH(request: Request) {
+  const a = await adminOnly();
+  if (!a) return NextResponse.json({ error: "forbidden" }, { status: 403 });
+  const p = TetoPatchSchema.safeParse(await request.json().catch(() => null));
+  if (!p.success) return NextResponse.json({ error: "invalid" }, { status: 400 });
+  const db = supabaseAdmin();
+  const { error } = await db.rpc("server_set_user_budget", { p_user: p.data.userId, p_limit: p.data.limite });
+  if (error) {
+    // 22023: valor recusado pela função; 23503: pessoa inexistente.
+    const recusado = error.code === "22023" || error.code === "23503";
+    return NextResponse.json({ error: recusado ? "invalid" : "save" }, { status: recusado ? 400 : 500 });
+  }
+  const r = await db.rpc("server_budget_limits", { p_users: [p.data.userId] });
+  const row = !r.error && Array.isArray(r.data) ? (r.data[0] as { monthly_limit_usd: number | string; custom: boolean } | undefined) : undefined;
+  const valor = row ? Number(row.monthly_limit_usd) : NaN;
+  return NextResponse.json(
+    { ok: true, userId: p.data.userId, teto: Number.isFinite(valor) ? valor : p.data.limite, tetoProprio: row ? !!row.custom : p.data.limite !== null },
     { headers: { "cache-control": "no-store" } },
   );
 }

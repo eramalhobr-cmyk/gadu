@@ -1072,4 +1072,57 @@ describe("app com login", () => {
     }
     await p.context().close();
   });
+
+  test("administração: mudar o teto de uma pessoa, com confirmação e volta ao padrão", async () => {
+    const p = await page(PHONE);
+    const patches = [];
+    let tetoB = { teto: 20, tetoProprio: false };
+    await p.route("**/api/admin/people", (r) => r.fulfill({ json: { people: [], invites: [] } }));
+    await p.route("**/api/admin/saude", (r) => r.fulfill({ json: { ligado: false, disponivel: false } }));
+    await p.route("**/api/admin/consumo**", async (r) => {
+      const req = r.request();
+      if (req.method() === "PATCH") {
+        const body = req.postDataJSON();
+        patches.push(body);
+        tetoB = body.limite === null ? { teto: 20, tetoProprio: false } : { teto: body.limite, tetoProprio: true };
+        return r.fulfill({ json: { ok: true, userId: body.userId, ...tetoB } });
+      }
+      return r.fulfill({ json: {
+        mes: "2026-11", total: 0.5, tetoFonte: "banco", completo: true,
+        pessoas: [{ id: "00000000-0000-4000-8000-0000000000b2", nome: "Pessoa de teste B", email: "b@exemplo.test", custo: 0.5, ...tetoB,
+          pct: Math.round((0.5 / tetoB.teto) * 100), tipos: [], motores: [] }],
+      } });
+    });
+    await p.goto(`${BASE}/app?tab=admin`);
+    const painel = p.locator("#adm-consumo");
+    if (process.env.E2E_ADMIN === "1") {
+      await painel.waitFor();
+      assert.equal(await painel.getByText(/padrão do servidor/).count(), 0, "função do banco existe: sem o aviso do servidor");
+      await painel.getByText(/· padrão/).waitFor();
+      await painel.getByText("Pessoa de teste B").click();
+      await painel.getByRole("button", { name: "Mudar teto" }).click();
+      const campo = painel.getByLabel(/Novo teto do mês/);
+      await campo.fill("1,234");
+      assert.ok(await painel.getByRole("button", { name: "Salvar" }).isDisabled(), "3 casas não salva");
+      await campo.fill("7,50");
+      await painel.getByRole("button", { name: "Salvar" }).click();
+      await painel.getByText("Mudar o teto de Pessoa de teste B para US$ 7,50?").waitFor();
+      assert.equal(patches.length, 0, "nada gravado antes de confirmar");
+      await painel.getByRole("button", { name: "Sim, mudar" }).click();
+      await painel.getByText(/· teto próprio/).waitFor();
+      assert.deepEqual(patches[0], { userId: "00000000-0000-4000-8000-0000000000b2", limite: 7.5 });
+      const altura = await painel.getByRole("button", { name: "Mudar teto" }).evaluate((el) => el.getBoundingClientRect().height);
+      assert.ok(altura >= 44, `botão com 44 px (${altura})`);
+      await painel.getByRole("button", { name: "Mudar teto" }).click();
+      await painel.getByRole("button", { name: "Voltar ao padrão" }).click();
+      await painel.getByText("Voltar o teto de Pessoa de teste B ao padrão?").waitFor();
+      await painel.getByRole("button", { name: "Sim, mudar" }).click();
+      await painel.getByText(/· padrão/).waitFor();
+      assert.deepEqual(patches[1], { userId: "00000000-0000-4000-8000-0000000000b2", limite: null });
+      assert.equal(await overflowX(p), 0, "sem rolagem lateral a 390 px");
+    } else {
+      assert.equal(await painel.count(), 0);
+    }
+    await p.context().close();
+  });
 });

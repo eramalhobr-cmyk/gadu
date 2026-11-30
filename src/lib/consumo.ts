@@ -239,3 +239,29 @@ export async function lerPaginado<T>(
   }
   return { linhas, completo: false };
 }
+
+/** Teto mensal máximo que o administrador pode dar a uma pessoa (US$). Igual ao limite da função no banco. */
+export const TETO_MAX = 1000;
+
+const duasCasas = (v: number) => Math.abs(v * 100 - Math.round(v * 100)) < 1e-6;
+
+/** Corpo do PATCH /api/admin/consumo: teto próprio em US$ (0 a 1000, até 2 casas) ou null para voltar ao padrão. */
+export const TetoPatchSchema = z.object({
+  userId: z.string().uuid(),
+  limite: z.number().finite().min(0).max(TETO_MAX).refine(duasCasas, "no máximo 2 casas").nullable(),
+}).strict();
+
+/** Texto digitado ("12,50", "US$ 7", "1.000,00") → número em US$ com até 2 casas; inválido ou fora de 0..1000 = null. */
+export function lerTeto(texto: string): number | null {
+  let s = texto.replace(/US\$|\$|\s/gi, "");
+  if (!s) return null;
+  if (s.includes(",")) s = s.replace(/\./g, "").replace(",", ".");
+  if (!/^\d+(\.\d{1,2})?$/.test(s)) return null;
+  const v = Number(s);
+  return Number.isFinite(v) && v >= 0 && v <= TETO_MAX ? Math.round(v * 100) / 100 : null;
+}
+
+/** Pergunta da confirmação: "Mudar o teto de Ana para US$ 12,50?" ou "Voltar o teto de Ana ao padrão?". */
+export function perguntaTeto(nome: string, limite: number | null): string {
+  return limite === null ? `Voltar o teto de ${nome} ao padrão?` : `Mudar o teto de ${nome} para ${usd(limite)}?`;
+}
