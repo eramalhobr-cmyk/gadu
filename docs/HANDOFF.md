@@ -1,5 +1,14 @@
 # GaDu · Diário de bordo entre IAs
 
+## 30/11/2026 · 06:38 · Claude Code · três aprovações aplicadas e Text-to-CAD avaliado
+
+O Eduardo aprovou as três pendências. Todas foram aplicadas em produção e conferidas por SQL (RLS, políticas, permissões):
+- **Voz natural:** `20261125090001_orcamento_fala.sql` mantém `transcribe` e acrescenta `speech`; o corpo da função é igual ao anterior. Na Vercel, `SPEECH_ENABLED=1`.
+- **Registro do Financeiro:** `20261127120001_fin_log.sql` com RLS, 4 políticas, sem UPDATE e sem acesso anônimo. Na Vercel, `FINANCE_LOG_ENABLED=1`.
+- **Teto por pessoa:** `20261130120001_teto_por_pessoa.sql`; só o `service_role` executa as funções. Rota `PATCH /api/admin/consumo` e botão "Mudar teto" na Administração.
+
+**Text-to-CAD:** avaliado em `docs/FEATURE-3D.md` (seção "Referências: Text-to-CAD"). Não trocar o motor OpenSCAD. Trazer só ideias: veredito único de imprimibilidade, conferência do perfil da A1 no 3MF e o fluxo "abrir no Bambu Studio/Connect".
+
 ## 29/11/2026 · 17:59 · Claude Code · Onda 1 (5 frentes em paralelo)
 
 Prioridades em ondas no topo do [ROADMAP](../ROADMAP.md). Publicados #141 (consumo por pessoa), #142 (Lembretes), #143 (Investimentos · Sinais) e #145 (Financeiro pela conversa). #146 (Design System etapa 2) também publicado. **Onda 1 completa.**

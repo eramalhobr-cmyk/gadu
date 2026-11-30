@@ -145,3 +145,25 @@ STL e 3MF não são guardados: são gerados de novo a partir do `.scad`. Chaves 
 ## Fora do escopo agora
 - Biblioteca de modelos gratuitos de terceiros (Printables, MakerWorld): pode entrar depois, respeitando licenças.
 - Fatiar dentro do GaDu: o fatiamento continua no Bambu Studio.
+
+
+## Referências: Text-to-CAD e Bambu (30/11/2026, Claude Code)
+
+O app não usa nenhum desses projetos: não há kittycad, zoo, cadquery, build123d nem bambu no código ou no `package.json`.
+
+| Projeto | Licença | Conclusão |
+|---|---|---|
+| [earthtojake/text-to-cad](https://github.com/earthtojake/text-to-cad) | MIT | Só as ideias. Exige Python, OpenCASCADE, OrcaSlicer e Blender: não roda na Vercel nem no navegador, e manda telemetria por padrão. Vale copiar o método: checagem de fabricação com veredito, conferência do perfil da impressora e link `bambu-connect://` |
+| [Adam-CAD/CADAM](https://github.com/Adam-CAD/CADAM) | GPL-3.0 | Mesma abordagem que a nossa (OpenSCAD WASM). Não copiar código, por causa da GPL |
+| Zoo/KittyCAD Text-to-CAD | API paga | Não usar: cobra por geração, o que contraria a decisão de não ter custo por peça |
+| [SadilKhan/Text2CAD](https://github.com/SadilKhan/Text2CAD) | não confirmada | Pesquisa acadêmica; exige treinar modelo com GPU |
+| [elalish/manifold](https://github.com/elalish/manifold) | Apache-2.0 | Já roda por dentro do nosso OpenSCAD; útil no 3D-2 para reparo de malha |
+| [ha-bambulab](https://github.com/greghesp/ha-bambulab), `bambulabs_api` | MIT | Só para o 3D-3, com ponte local. Desde 2025 a A1 exige modo LAN + desenvolvedor para controle por terceiros |
+
+**Prioridades que saem daqui:**
+1. Ligar o 3MF "A1 PLA 0.4", conferindo `Metadata/project_settings.config` (impressora A1, bico 0,4, PLA). Depende do arquivo modelo do Eduardo.
+2. Veredito único das checagens ("pode imprimir", "falhou", "não checado"), com furo ou folga menor que 0,4 mm e ponte longa.
+3. Botão "Abrir no Bambu Studio/Connect": baixa o arquivo e abre o app no computador.
+4. Prompt com dimensões como parâmetros de módulo e conferência de bbox e número de peças antes da imagem.
+5. BOSL2/MCAD no worker (precisa de aprovação: dependência nova).
+6. 3D-3 com ponte local (precisa de aprovação e de hardware em casa).
