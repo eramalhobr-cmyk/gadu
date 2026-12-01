@@ -4,6 +4,8 @@ import { briefingText, parseTime, spNow } from "@/lib/briefing";
 import { accessToken, events, inbox } from "@/lib/google";
 import { pushConfigured, sendPush, type Sub } from "@/lib/push";
 import { embed, embeddingsAvailable, toVector } from "@/lib/embeddings";
+import { buscaSignificadoEnabled } from "@/lib/busca-significado";
+import { indexarComOrcamento, indexarMensagens, type ParaIndexar } from "@/lib/busca-significado-servidor";
 import { aplicarRegras, carregarRegrasEmail } from "@/lib/email-regras";
 import { insights } from "@/lib/insights";
 import { supabaseAdmin } from "@/lib/supabase/admin";
@@ -143,6 +145,18 @@ async function indexing(db: Db) {
   const blocked = await blockedIds(db);
   const { data } = await db.rpc("index_backlog", { lim: 16 });
   const rows = ((data ?? []) as { user_id: string; kind: string; ref_id: number; content: string }[]).filter((r) => r.content?.trim() && !blocked.has(r.user_id)).slice(0, 48);
+  // Busca por significado (BUSCA_SIGNIFICADO_ENABLED, padrão ligado): custo no orçamento ('embed', reserva por pessoa)
+  // e mensagens das conversas em lote com cursor. Desligado: comportamento anterior, sem as mensagens.
+  if (buscaSignificadoEnabled()) {
+    const [velhos, msgs] = await Promise.allSettled([
+      rows.length ? indexarComOrcamento(db, rows as ParaIndexar[]).then((r) => r.indexed) : Promise.resolve(0),
+      indexarMensagens(db, blocked),
+    ]);
+    if (new Date().getUTCMinutes() % 15 === 0) await Promise.allSettled([db.rpc("index_prune"), db.rpc("index_prune_messages")]);
+    if (velhos.status === "rejected") throw velhos.reason;
+    if (msgs.status === "rejected") throw msgs.reason;
+    return velhos.value + msgs.value;
+  }
   if (rows.length) {
     const vecs = await embed(rows.map((r) => r.content));
     const { error } = await db.from("search_index").upsert(

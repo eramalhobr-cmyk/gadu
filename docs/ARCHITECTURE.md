@@ -13,7 +13,7 @@ Vercel · projeto gadu-agent · região iad1 · funções sem estado (Next.js 16
   ├─ /api/cron/tick ....... Vercel Cron a cada minuto: lembretes, briefing, revisão da noite, indexação
   ├─ /api/google/* ........ OAuth com PKCE, só leitura (agenda e Gmail); /api/calendar cria eventos com confirmação
   ├─ /api/finance/* ....... Finanças (branch): resumo, itens, gastos, config; sessão obrigatória, cliente da sessão (RLS), `FINANCE_ENABLED=0` desliga
-  ├─ /api/search .......... busca por significado (pgvector)
+  ├─ /api/search .......... busca por significado (pgvector), com reserva 'embed' no orçamento
   ├─ /api/admin, /api/invite  convites e admin (sem acesso a conteúdo)
   └─ /api/health .......... saúde
   │
@@ -56,6 +56,7 @@ Migrações versionadas em `supabase/migrations/AAAAMMDDHHMMSS_nome.sql`, nunca 
 - **Áudio pago pelo AI Gateway (24/11/2026).** Transcrição e voz natural, quando entrarem, passam pelo Vercel AI Gateway (mesma autenticação e registros do chat), com orçamento e cota no servidor como o chat. Escolha do modelo pelo piloto: [PILOTO_VOZ_GATEWAY.md](PILOTO_VOZ_GATEWAY.md).
 - **Transcrição na nuvem (24/11/2026).** Opcional por pessoa (Ajustes), modelo por configuração (`TRANSCRIBE_MODELS`, padrão Microsoft com OpenAI de reserva), áudio em WAV, nunca guardado. Trocar de modelo não afeta memória nem dados. Se a nuvem falhar, o microfone do aparelho volta.
 - **Memória com aprovação.** O modelo propõe; só o que a pessoa aprova volta ao contexto.
+- **Busca por significado nas conversas (30/11/2026, aprovada pelo Eduardo).** O índice `search_index` (pgvector, `openai/text-embedding-3-small`, 1536 dimensões, HNSW) cobre memórias aprovadas, resumos de conversas, tarefas, projetos e, agora, **mensagens**: da pessoa, a mensagem inteira (a partir de 12 caracteres); do GaDu, só os primeiros 500 caracteres. Dado sensível (`isSensitive`) e termos bloqueados em Ajustes nunca entram nem voltam. A indexação é do agendador (`/api/cron/tick`), em lote: até 20 mensagens por pessoa e 40 por rodada, em ordem, com cursor por pessoa (`private.search_cursor`); o backfill do histórico é esse mesmo lote. Todo embedding entra no orçamento como tipo `embed`: indexação e pesquisa na tela **reservam antes** (sem reserva, não chamam a IA); a pesquisa dentro do chat só registra o consumo, porque a resposta já passou pela reserva do chat. Na conversa, perguntas de lembrança ("o que eu falei sobre…", "quando combinei…", "qual era o nome do…") buscam também nas mensagens e o GaDu cita a origem (data e conversa ou memória), só leitura; sem embeddings, cai na busca por palavras. A busca usa o cliente da sessão e `busca_significado` (`security invoker`, RLS e filtro por `auth.uid()`). Na Memória, o campo "Buscar por assunto" agrupa os resultados por tipo, com link para a conversa ou a memória. Migração `20261130150001_busca_significado.sql`; interruptor `BUSCA_SIGNIFICADO_ENABLED=0` volta ao comportamento anterior. Código: `src/lib/busca-significado.ts` (regras) e `src/lib/busca-significado-servidor.ts`.
 
 ## Decisões de produto vigentes (oficiais, 13/11/2026)
 1. A grafia do produto é **GaDu**.
