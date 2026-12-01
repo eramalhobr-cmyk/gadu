@@ -55,6 +55,33 @@ Pedido do Eduardo: olhar projetos no GitHub que sugerem compra e venda a partir 
 - O Yahoo não tem contrato nem SLA e pode limitar pedidos de servidores em nuvem; na B3 a brapi cobre a falha se houver token. Nos EUA, o papel aparece como “sem dados agora”.
 - Cada aba faz até 11 chamadas ao provedor (com cache de 15 min).
 
+## Fase "Minha lista" (Claude Code, 30/11/2026)
+
+Aprovado pelo Eduardo em 30/11/2026: cada pessoa monta a própria lista de ações, pela tela e pela conversa.
+
+**Banco** (`supabase/migrations/20261130130001_invest_lista.sql`, aditiva, **aplicar só com aprovação**): tabela `invest_lista` (id, `user_id` default `auth.uid()` com cascata, `ticker` com check de formato, `mercado` GERADO pelo formato do código, `nome` de 1 a 80 caracteres, `created_at`, único por pessoa e código). RLS com `(select auth.uid())`, grants `select, insert, delete` para `authenticated` (sem UPDATE: trocar = tirar e incluir), nada para `anon`, S-05 com `invest_lista_ativo_insert/_update`. Teste em `supabase/tests/92_invest_lista.test.sql`; contagens ajustadas em `30_isolamento` e `85_s05` (57 restritivas de acesso, 59 no total). Rollback: `drop table public.invest_lista;` ou `INVESTIMENTOS_LISTA_ENABLED=0`.
+
+**Formato do código**: B3 = 4 letras e 1 ou 2 números (PETR4, BPAC11, NVDC34); EUA = 1 a 5 letras, com classe opcional (NVDA, BRK-B). Índices (`^BVSP`) e cripto ficam de fora. Limite de **30 papéis** por pessoa, na rota (as leituras também param em 30).
+
+**Semente**: a lista começa vazia para todo mundo. Os três Acompanhados (LREN3, CEAB3, VIVA3) não são copiados no banco (não impõe a escolha de uma pessoa às outras nem mexe em dados de produção); a lista vazia oferece o botão “Começar com LREN3, CEAB3, VIVA3”, um toque. A aba Acompanhados continua igual.
+
+**Rotas** (sessão + acesso 401, zod 400, interruptor `INVESTIMENTOS_LISTA_ENABLED` ligado por padrão, `=0` → 404):
+- `GET /api/investimentos/lista`: só os itens da sessão. Sem a tabela: 503 `{"error":"indisponivel"}` e a tela esconde a aba.
+- `POST /api/investimentos/lista` `{ticker}`: formato, repetido (409), limite (409) e confirmação no provedor (422 se não achar) antes de gravar. O nome vem do provedor, limpo (só letras, números e pontuação simples).
+- `DELETE /api/investimentos/lista/{id}`: só o item da sessão (404 para o de outra pessoa).
+- `GET /api/investimentos/lista/buscar?q=`: universo fixo (sem rede) → código confirmado → busca por nome do Yahoo (`v1/finance/search`), só ações e ETFs da B3 (`.SA`) e das bolsas dos EUA (sem balcão).
+- `GET /api/investimentos/sinais?grupo=lista` e `?ticker=` de papel que está na lista da pessoa: o mesmo motor de sinais e backtest.
+
+**Provedor** (`lista-provedor.ts`): gráfico do Yahoo com `range=5d` para conferir símbolo, tipo (EQUITY/ETF) e moeda; na B3, brapi como reserva com `BRAPI_TOKEN`. Prazo de 8 s, sem redirecionamento, cache de 15 min. Sai só o código público; na busca por nome, sai só o texto digitado na busca.
+
+**Tela**: aba “Minha lista” — primeira e aberta quando tem papéis; vazia, fica no fim. Busca por código ou nome, Incluir por toque, Tirar com Desfazer, contador “N de 30”, e os cartões de sinal dos papéis da lista. Alvos de 44 px.
+
+**Conversa e voz** (§8.1 do AGENTS): ações `invest_lista_adicionar` e `invest_lista_remover` (`{"busca": "código ou nome"}`), com cartão, confirmação falada e Desfazer. Exemplos: “acompanha a Nvidia”, “adiciona PETR4 na minha lista”, “tira a Renner da lista”. “O que tem na minha lista?” leva ao contexto o bloco “Minha lista de ações” (sem ação). “Como está minha lista?” leva os papéis da lista (até 10) ao bloco de sinais. Pedido de mudar a lista não leva o bloco de sinais (que proíbe propor ações). A resolução acha só itens da sessão, respeita termos bloqueados (papel com termo bloqueado não vai ao modelo nem vira cartão), a permissão `financas` do agente e o interruptor (desligado: a tabela nem é lida). Não confunde com a Lista de compras.
+
+**Arquivos**: `src/lib/investimentos/lista*.ts`, `src/app/api/investimentos/lista/*`, `src/components/InvestListaPainel.tsx`. Ligações mínimas em `acoes.ts`, `acoes-resolver.ts`, `chat-actions.ts`, `ActionCard.tsx`, `agentes/ferramentas.ts`, `api/chat/route.ts`, `api/investimentos/sinais/route.ts` e `InvestimentosPage.tsx`.
+
+**Testes**: `src/lib/investimentos/lista.test.ts` (unitário), `test/invest-lista.integration.test.ts` (rotas e `/api/chat`), e2e em `e2e/auth.e2e.cjs` (“Investimentos: Minha lista…”) e `supabase/tests/92_invest_lista.test.sql`.
+
 ## Referências avaliadas
 
 - [Microsoft Qlib](https://github.com/microsoft/qlib), cerca de 50,5 mil estrelas na consulta de 25/11/2026. Plataforma MIT para experimentos e backtest quantitativo. Candidata a um processo de pesquisa separado depois da obtenção de séries ajustadas da B3.

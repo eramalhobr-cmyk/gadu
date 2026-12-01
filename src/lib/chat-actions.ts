@@ -6,6 +6,7 @@ import { MEIO_LABEL, MESES, type Meio } from "./finance/types.ts";
 import { fmtNum } from "./goals/numero.ts";
 import type { MetaDraft } from "./goals/types.ts";
 import { DESTINO_NOME, type Ajuste, type Destino } from "./acoes.ts";
+import { describeInvestLista, perguntaInvestLista, type ChatActionInvestLista } from "./investimentos/lista-acoes.ts";
 import { FERRAMENTA_NOME, type Ferramenta } from "./agentes/ferramentas.ts";
 import type { Categoria, Medicao } from "./goals/types.ts";
 import { SALARIO_ANO, type Salario } from "./finance/salario.ts";
@@ -29,6 +30,7 @@ export type ChatAction =
   | { kind: "lista_compra_adicionar"; nome: string }
   | { kind: "lista_compra_status"; id: string; nome: string; comprado: boolean }
   | { kind: "lista_compra_remover"; id: string; nome: string }
+  | ChatActionInvestLista
   | { kind: "gasto"; g: GastoDraft }
   | { kind: "meta"; d: MetaDraft }
   | { kind: "registro_apagar"; goalId: string; registroId: string; meta: string; valor: number; unidade: string | null; data: string }
@@ -150,7 +152,7 @@ export type ActionView = {
   applied: boolean;
   /** Cartão só de informação (resultado de um cálculo): sem Confirmar, sem Descartar e sem Desfazer; não entra na confirmação falada. */
   info?: boolean;
-  open?: { label: string; view: "financeiro" | "metas" | "agenda" | "hoje" | "tarefas" | "projetos" | "ajustes" | "memoria" | "agentes" | "lista_compras" | "filhos" | "lembretes" };
+  open?: { label: string; view: "financeiro" | "metas" | "agenda" | "hoje" | "tarefas" | "projetos" | "ajustes" | "memoria" | "agentes" | "lista_compras" | "filhos" | "lembretes" | "investimentos" };
 };
 
 const TZ = "America/Sao_Paulo";
@@ -217,6 +219,7 @@ export function describe(a: ChatAction, now = new Date()): ActionView {
             : ["Item para voltar à lista", "Item pendente", "Voltar aos pendentes"];
       return { icon: "check", proposed, done, undone: "Descartado", title: a.nome, detail: "Lista de compras", confirm, busy: "Salvando…", applied: false, open: { label: "Ver Lista de compras", view: "lista_compras" } };
     }
+    case "invest_lista_adicionar": case "invest_lista_remover": return describeInvestLista(a);
     case "gasto": {
       const [, m, d] = a.g.data.split("-");
       return {
@@ -439,6 +442,7 @@ export function actionQuestion(a: ChatAction, now = new Date()): string {
     case "filhos_mudar": return `Mudo a alternância a partir do fim de semana de ${spokenDay(a.sabado, now)}, começando ${a.comigo ? "com você" : "com o outro responsável"}?`;
     case "lista_compra_adicionar": return `Adiciono ${a.nome} à Lista de compras?`;
     case "lista_compra_remover": return `Removo ${a.nome} da Lista de compras?`;
+    case "invest_lista_adicionar": case "invest_lista_remover": return perguntaInvestLista(a);
     case "lista_compra_status": return a.comprado ? `Marco ${a.nome} como comprado?` : `Volto ${a.nome} para os pendentes?`;
     case "gasto": case "meta": case "evento": case "lembrete": return confirmQuestion(toConfirmItem(a), now);
     case "meta_nova": {

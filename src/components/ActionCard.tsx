@@ -10,6 +10,7 @@ import { applyTextSize } from "@/lib/text-size";
 import { CardFrame } from "./ConfirmCard";
 import { Icon } from "./ui";
 import { AJUSTE_3D_KEY, CRIAR_3D_KEY } from "@/lib/3d/ajuste-voz";
+import { desfazerInvestLista, executarInvestLista } from "@/lib/investimentos/lista-cliente";
 
 export type Result = { ok: boolean; msg?: string; link?: string; /** Id do que foi criado (gasto, evento), para o Desfazer. */ id?: string; /** Como voltar atrás, quando dá: usado pelo aviso "Feito · Desfazer" (UX-4). */ undo?: () => Promise<Result> };
 export type State = "proposed" | "saving" | "created" | "discarded" | "error";
@@ -100,6 +101,7 @@ async function capture(a: ChatAction): Promise<Prep | null> {
         };
       };
       case "termo": return () => () => back(salvarTermo(a.termo, !a.bloquear));
+      case "invest_lista_adicionar": case "invest_lista_remover": return (r) => desfazerInvestLista(a, r);
       case "lista_compra_adicionar": return (r) => (r.id ? () => desfazLista(fetch(`${listaApi}/${r.id}`, { method: "DELETE" })) : undefined);
       case "lista_compra_status": return () => () => desfazLista(patch(`${listaApi}/${a.id}`, { comprado: !a.comprado }));
       case "tarefa_ok": case "tarefa_cancelar": case "tarefa_reabrir": case "tarefa_adiar": case "tarefa_editar": {
@@ -180,6 +182,7 @@ async function capture(a: ChatAction): Promise<Prep | null> {
 
 async function execute(a: ChatAction): Promise<Result> {
   try {
+    if (a.kind === "invest_lista_adicionar" || a.kind === "invest_lista_remover") return executarInvestLista(a);
     if (a.kind === "filhos_config") {
       const r = await put("/api/agenda-filhos", { ancora: a.ancora, inicio: a.inicio, fim: a.fim, feriadoSegue: a.feriadoSegue });
       const result = await api(r, "Não consegui configurar a Agenda de filhos.");

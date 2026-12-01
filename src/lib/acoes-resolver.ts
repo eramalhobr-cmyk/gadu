@@ -24,13 +24,15 @@ import { pendentesAConfirmar, semMarca } from "./finance/a-confirmar.ts";
 import type { Gasto } from "./finance/types.ts";
 import type { Agregacao, Medicao } from "./goals/types.ts";
 import { planejarAgenda } from "./goals/agenda.ts";
+import { resolverInvestLista } from "./investimentos/lista-resolver.ts";
+import type { AtivoLista } from "./investimentos/lista.ts";
 
 type GoalRow = { id: string; titulo: string; medicao: Medicao; unidade: string | null; agregacao: Agregacao; status: string; valor_alvo?: number | string | null; prazo?: string | null };
 /** Agenda do Google (só no servidor, com o token da própria pessoa); ausente nos testes que não usam agenda. */
 export type CalendarLookup = (from: Date, to: Date) => Promise<CalEvent[]>;
 /** E-mails não lidos da própria pessoa (token só no servidor), para as percepções. */
 export type InboxLookup = () => Promise<{ from: string; subject: string; snippet: string; date: string; important: boolean }[]>;
-type Opts = { listaCompras?: boolean; agendaFilhos?: boolean; goals: boolean; finance: boolean; modeling3d?: boolean; calendar?: CalendarLookup; inbox?: InboxLookup; now?: number; blocked?: (text: string) => boolean };
+type Opts = { /** Minha lista (Investimentos): interruptor e busca do papel no provedor. */ investLista?: boolean; buscarAtivo?: (q: string) => Promise<AtivoLista | null>; listaCompras?: boolean; agendaFilhos?: boolean; goals: boolean; finance: boolean; modeling3d?: boolean; calendar?: CalendarLookup; inbox?: InboxLookup; now?: number; blocked?: (text: string) => boolean };
 
 /** Área do agente: só as da lista de Agentes (como na tela); outra coisa vira nulo. */
 function areaDe(v: string | null): string | null {
@@ -159,6 +161,11 @@ export async function resolveAcoes(db: SessionDb, userId: string, acoes: AcaoPro
   let configNova: ConfigFilhos | null = null;
   const trocasNoPedido = acoes.filter((x) => x.tipo === "filhos_troca").length;
 
+  // Minha lista (Investimentos): resolvida à parte (src/lib/investimentos/lista-resolver.ts), só entre os itens da pessoa.
+  const invest = await resolverInvestLista(db, userId, acoes.filter((a): a is Extract<AcaoProposta, { tipo: "invest_lista_adicionar" | "invest_lista_remover" }> => a.tipo === "invest_lista_adicionar" || a.tipo === "invest_lista_remover"), { ligado: !!opts.investLista, blocked, buscar: opts.buscarAtivo })
+    .catch(() => ({ actions: [], misses: ["Não consegui preparar uma das ações agora. Tente de novo."] }));
+  actions.push(...invest.actions);
+  misses.push(...invest.misses);
   for (const a of acoes) {
     try {
       switch (a.tipo) {

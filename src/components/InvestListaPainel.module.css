@@ -1,0 +1,53 @@
+.form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+}
+
+.form > label {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.lista {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 6px 0;
+}
+
+.item + .item {
+  border-top: 1px solid var(--line-2);
+}
+
+.nome {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.nome small {
+  display: block;
+  color: var(--ink-3);
+}
+
+.item button {
+  flex: none;
+  min-height: 44px;
+}
+
+.status:empty {
+  position: absolute;
+}
+
+.contador {
+  color: var(--ink-3);
+}

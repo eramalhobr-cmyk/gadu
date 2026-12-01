@@ -953,6 +953,78 @@ describe("app com login", () => {
     await aguardarVisivel("#s3d-peca");
     await p.context().close();
   });
+  test("Investimentos: Minha lista é a primeira aba, busca e inclui por toque, tira com Desfazer e aceita cartão da conversa", async () => {
+    const p = await page(PHONE);
+    let itens = [{ id: "00000000-0000-4000-8000-0000000000c1", ticker: "LREN3", nome: "Lojas Renner", mercado: "B3", created_at: "2026-11-30T00:00:00Z" }];
+    const escritas = [];
+    const sinal = (ticker, nome, mercado) => ({ ticker, nome, mercado, moeda: mercado === "B3" ? "BRL" : "USD", fonte: "Yahoo Finance", preco: 10, horario: new Date().toISOString(), variacaoDia: 0.01, sinal: "manter", nota: 0, confianca: 40, motivos: ["Teste."], analistas: [], indicadores: {}, grafico: { precos: [], sma200: [] }, backtest: null });
+    await p.route("**/api/investimentos/sinais?*", (r) => {
+      const grupo = new URL(r.request().url()).searchParams.get("grupo");
+      const lista = grupo === "lista" ? itens.map((i) => sinal(i.ticker, i.nome, i.mercado)) : [];
+      return r.fulfill({ json: { grupo, aviso: "", fundamentos: "Sem dados fundamentais: o estudo usa só preços.", referencias: [], itens: lista, indisponiveis: [] } });
+    });
+    await p.route("**/api/investimentos", (r) => r.fulfill({ status: 503, json: { error: "fonte_desligada" } }));
+    await p.route("**/api/investimentos/lista/buscar?*", (r) => r.fulfill({ json: { itens: [{ ticker: "ABEV3", nome: "Ambev de teste", mercado: "B3" }] } }));
+    await p.route("**/api/investimentos/lista", async (r) => {
+      if (r.request().method() === "POST") {
+        const { ticker } = r.request().postDataJSON();
+        escritas.push(`POST ${ticker}`);
+        const item = { id: `00000000-0000-4000-8000-0000000000${String(10 + itens.length)}`, ticker, nome: ticker === "ABEV3" ? "Ambev de teste" : ticker, mercado: /\d$/.test(ticker) ? "B3" : "EUA" };
+        itens = [...itens, item];
+        return r.fulfill({ status: 201, json: { item } });
+      }
+      return r.fulfill({ json: { itens, max: 30 } });
+    });
+    await p.route("**/api/investimentos/lista/0000*", async (r) => {
+      const id = r.request().url().split("/").at(-1);
+      escritas.push(`DELETE ${id}`);
+      const item = itens.find((i) => i.id === id);
+      itens = itens.filter((i) => i.id !== id);
+      await r.fulfill(item ? { json: { item } } : { status: 404, json: { error: "not_found" } });
+    });
+    await p.goto(`${BASE}/app?tab=investimentos`);
+    const abas = p.getByRole("tab");
+    await p.getByRole("tab", { name: "Minha lista" }).waitFor();
+    assert.equal(await abas.first().innerText(), "Minha lista", "primeira aba com a lista cheia");
+    assert.equal(await p.getByRole("tab", { name: "Minha lista" }).getAttribute("aria-selected"), "true");
+    await p.getByRole("heading", { name: "LREN3" }).waitFor();
+    await p.getByLabel("Buscar ação por código ou nome").fill("ambev");
+    await p.getByRole("button", { name: "Buscar", exact: true }).click();
+    await p.getByRole("button", { name: "Incluir ABEV3 na minha lista" }).click();
+    await p.getByText("ABEV3 (Ambev de teste) entrou na sua lista.").waitFor();
+    await p.getByRole("heading", { name: "ABEV3" }).waitFor();
+    assert.deepEqual(escritas, ["POST ABEV3"]);
+    await p.getByRole("button", { name: "Tirar LREN3 da minha lista" }).click();
+    await p.getByText("LREN3 saiu da sua lista.").waitFor();
+    await p.getByRole("button", { name: "Desfazer" }).click();
+    await p.getByRole("button", { name: "Tirar LREN3 da minha lista" }).waitFor();
+    assert.deepEqual(escritas, ["POST ABEV3", "DELETE 00000000-0000-4000-8000-0000000000c1", "POST LREN3"]);
+    assert.equal(await overflowX(p), 0, "sem rolagem lateral a 390 px");
+    assert.deepEqual(await smallTargets(p), [], "alvos de 44 px");
+
+    // Pela conversa: o cartão só grava depois do toque, e o Desfazer tira de novo.
+    const card = { kind: "invest_lista_adicionar", ticker: "NVDA", nome: "Nvidia", mercado: "EUA" };
+    await p.route("**/api/chat", (r) => r.fulfill({
+      contentType: "application/x-ndjson",
+      body: [{ t: "delta", text: "Preparei, é só confirmar." }, { t: "acoes", items: [card] }, { t: "done", memories: 0 }].map((x) => JSON.stringify(x)).join("\n") + "\n",
+    }));
+    await p.goto(`${BASE}/app?tab=conversa`);
+    await p.fill("#msg", "acompanha a Nvidia");
+    await p.click(".chat-form [aria-label=Enviar]");
+    const conversa = p.locator("#conteudo");
+    const incluir = conversa.getByRole("button", { name: "Incluir", exact: true });
+    await incluir.waitFor();
+    await conversa.getByText("NVDA · Nvidia").waitFor();
+    assert.equal(escritas.length, 3, "nada gravado antes de confirmar");
+    await incluir.click();
+    await conversa.getByText("Incluído na sua lista", { exact: true }).waitFor();
+    assert.equal(escritas[3], "POST NVDA");
+    await p.getByRole("button", { name: "Desfazer" }).first().click();
+    await p.waitForTimeout(500);
+    assert.match(escritas[4] ?? "", /^DELETE /, "Desfazer tira o papel incluído");
+    await p.context().close();
+  });
+
   test("Financeiro pela conversa: lançar os fixos do mês num cartão só, nada gravado antes do toque, e Desfazer", async () => {
     const p = await page(PHONE);
     const card = { kind: "fixos_lancar", ano: 2026, mes: 12, itens: [{ itemId: "00000000-0000-4000-8000-0000000000f1", nome: "Luz de teste", valor: 180.5 }, { itemId: "00000000-0000-4000-8000-0000000000f2", nome: "Internet de teste", valor: 100 }], jaLancados: 1 };
