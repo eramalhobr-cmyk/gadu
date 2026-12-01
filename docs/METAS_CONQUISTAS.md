@@ -157,5 +157,30 @@ Aprovada pelo Eduardo (inclusive banco). Nomes de tabela seguem a proposta em in
 - **Testes:** `70_metas` (isolamento A x B nas duas tabelas, vínculos cruzados recusados, CHECKs, cascatas), `30_isolamento` (as duas entram na suíte), `85_s05` (46 políticas restritivas, 23 tabelas).
 - **Etapa 2 (código: ações por voz "liga a meta ao projeto" e "reserva 3 manhãs por semana", telas e fatos do Core) só depois de a migração ser aplicada em produção.**
 
+## Fase 3 (parte 1): recomendações "O que fazer agora" (01/12/2026, desenvolvida e testada; não publicada)
+Aprovada pelo Eduardo em 30/11/2026. **Sem IA nova, sem custo e sem migração.** Tudo sai dos dados reais da pessoa (registros, marcos, tarefas, prazo), com os números e a data de origem em cada recomendação.
+
+**Lógica pura** (`src/lib/goals/recomendacoes.ts`, testes em `recomendacoes.test.ts`), dia de Brasília:
+| Tipo | Quando | Ação direta |
+|---|---|---|
+| `vencida` | prazo passou sem atingir o alvo | Adiar prazo (sugere a data prevista no ritmo atual, marcada como projeção; sem ritmo, 30 dias como "sugestão padrão") |
+| `atrasada` | abaixo do esperado para a data | Registrar progresso (marcos/tarefas: abrir a meta). Frase: "Para chegar a 100 km até 31/12/2026, precisa de cerca de 3 km por semana (projeção); nas últimas 4 semanas fez cerca de 1,5 km por semana." |
+| `prazo_proximo` | prazo em até 7 dias, no ritmo ou sem registros | Registrar progresso / abrir |
+| `atingida` | alvo atingido, ainda ativa | Concluir meta |
+| `parada` | sem registro, marco ou tarefa concluída há 14 dias ou mais | Registrar progresso / abrir |
+| `destravar` | metas por marcos ou tarefas: próximo marco pendente ou tarefa aberta (vencida pesa mais) | Abrir a meta |
+| `concluida` | concluída nos últimos 7 dias (para celebrar) | Abrir a meta |
+- **Ritmo atual** (medição, não projeção): últimas 4 semanas, ou desde o início se a meta é mais nova; com menos de 7 dias de meta não mede. Soma: soma dos registros da janela. Última medida (peso, percentual): diferença no sentido da meta. Marcos: concluídos na janela. Tarefas: concluídas na janela pelo `done_at` de `tasks` (sem a data, não mede).
+- Uma recomendação por meta (a mais urgente), no máximo 3, ordenadas por urgência: vencida > atrasada > prazo próximo > atingida > parada > destravar > celebrar. Pausadas e arquivadas não são cobradas.
+
+**Onde aparece:**
+- **Metas:** painel "O que fazer agora" no topo da aba Ativas (`src/components/MetasRecomendacoes.tsx`), via `GET /api/goals/recomendacoes` (só leitura, sessão, `GOALS_ENABLED`). Cada ação abre um cartão de confirmação (registrar valor, concluir, adiar com data editável) e usa as rotas que já existem (`POST /api/goals/[id]/progresso`, `PATCH /api/goals/[id]`), com Desfazer. Sem recomendação, o painel some.
+- **Hoje:** uma linha "O que fazer agora" (a mais urgente) na faixa Progresso, vinda de `GET /api/goals/resumo` (`recomendacao`); a mesma meta não se repete na lista de atenção.
+- **Conversa:** "como estão minhas metas?" e "o que devo priorizar?" (nova intenção `priorizar` em `src/lib/core/plan.ts`) levam as recomendações como fatos "O que fazer agora" no bloco do Core (`src/lib/core/goals.ts`), com base e data; termo bloqueado omite. Só leitura: o modelo é instruído a não dizer que gravou nada. Nenhuma mudança na rota do chat.
+
+**Testes:** unitários (`src/lib/goals/recomendacoes.test.ts`, `src/lib/core/goals.test.ts`), integração (`test/goals-recomendacoes.integration.test.ts`: 401, interruptor, isolamento, no máximo 3, nada gravado) e e2e com fixture (`e2e/auth.e2e.cjs`, "Metas no celular: O que fazer agora", 390 px). O e2e com login não foi rodado nesta sessão (roda no workflow `e2e-auth.yml`).
+
+**Limites (sem migração, como pedido):** recomendações não ficam registradas (não há `goal_recommendations`; aceitar/recusar e "não mostrar de novo" pedem tabela nova); progresso por tarefas só mede ritmo se as tarefas concluídas têm `done_at`; o ritmo usa a data do registro informada pela pessoa; pela conversa, as ações sugeridas continuam sendo as que já existem, com cartão e confirmação (registrar e concluir pela proposta de Metas; adiar prazo pela ação `meta_editar`); nenhuma ação nova foi criada.
+
 ## Fora desta fatia
 Fases 2 a 6 da tabela acima.

@@ -295,6 +295,60 @@ describe("app com login", () => {
     await p.context().close();
   });
 
+  test("Metas no celular: “O que fazer agora” com números e base; adiar prazo só depois de confirmar; resumo no Hoje", async () => {
+    const p = await page(PHONE);
+    const G = "e2e-goal-0001";
+    const meta = {
+      goal: { id: G, titulo: "Meta de teste", descricao: null, categoria: "saude", categoria_nome: null, medicao: "numerica", unidade: "km", agregacao: "soma",
+        valor_inicial: 0, valor_alvo: 30, inicio: "2026-09-01", prazo: "2026-11-20", status: "ativa", concluida_em: null },
+      progresso: { semDados: false, atual: 24, alvo: 30, pct: 80, fracao: 0.8, restante: 6, ultimoRegistro: "2026-11-25" },
+      ritmo: { situacao: "vencida", diasRestantes: -10, esperadoPct: null, porDia: null, porSemana: null },
+    };
+    const rec = { id: `vencida:${G}`, tipo: "vencida", goalId: G, titulo: "Meta de teste", urgencia: 101,
+      texto: "O prazo venceu em 20/11/2026 (há 10 dias), com 24 km de 30 km. Projeção: no ritmo atual (1 km por semana), chega a 30 km por volta de 11/01/2027.",
+      fonte: "2 registros de 03/11 a 30/11 · último em 25/11/2026 · prazo 20/11/2026 · hoje 30/11/2026",
+      acao: { tipo: "adiar", rotulo: "Adiar prazo", prazoSugerido: "2027-01-11", base: "ritmo_atual", prazoAtual: "2026-11-20" } };
+    const patches = [];
+    let recsAtuais = [rec];
+    await p.route("**/api/goals", (r) => r.fulfill({ json: { metas: [meta] } }));
+    await p.route("**/api/goals/recomendacoes", (r) => r.fulfill({ json: { hoje: "2026-11-30", recomendacoes: recsAtuais } }));
+    await p.route(`**/api/goals/${G}`, (r) => {
+      if (r.request().method() !== "PATCH") return r.fallback();
+      patches.push(r.request().postDataJSON());
+      recsAtuais = [];
+      return r.fulfill({ json: { meta } });
+    });
+    await p.goto(`${BASE}/app?tab=metas`);
+    const painel = p.locator(".mt-recs");
+    await painel.getByText("O prazo venceu em 20/11/2026 (há 10 dias), com 24 km de 30 km.", { exact: false }).waitFor();
+    await painel.getByText("Base: 2 registros de 03/11 a 30/11", { exact: false }).waitFor();
+    await painel.getByRole("button", { name: "Adiar prazo" }).click();
+    const data = painel.getByLabel("Novo prazo");
+    assert.equal(await data.inputValue(), "2027-01-11", "sugere a data prevista no ritmo atual");
+    assert.equal(patches.length, 0, "nada gravado antes de confirmar");
+    assert.equal(await overflowX(p), 0);
+    await painel.getByRole("button", { name: "Cancelar" }).click();
+    assert.equal(patches.length, 0, "cancelar não grava");
+    await painel.getByRole("button", { name: "Adiar prazo" }).click();
+    await painel.getByRole("button", { name: "Confirmar" }).click();
+    await p.getByText("Prazo adiado para 11/01/2027.", { exact: false }).waitFor();
+    assert.deepEqual(patches, [{ prazo: "2027-01-11" }]);
+    await p.locator(".mt-recs").waitFor({ state: "detached" });
+
+    await p.route("**/api/goals/resumo", (r) => r.fulfill({ json: {
+      enabled: true, ativas: 1, atrasadas: 1, concluidas: 0, pausadas: 0,
+      atencao: [{ id: G, titulo: "Meta de teste", situacao: "vencida", pct: 80, semDados: false, prazo: "2026-11-20", texto: "Prazo vencido em 20/11" }],
+      recomendacao: { goalId: G, titulo: "Meta de teste", tipo: "vencida", texto: rec.texto },
+    } }));
+    await p.goto(`${BASE}/app?tab=hoje`);
+    const linha = p.locator(".prog-rec");
+    await linha.getByText("O que fazer agora").waitFor();
+    await linha.getByText("chega a 30 km por volta de 11/01/2027", { exact: false }).waitFor();
+    assert.equal(await p.locator(".prog-goal").count(), 1, "a mesma meta não aparece duas vezes no Hoje");
+    assert.equal(await overflowX(p), 0);
+    await p.context().close();
+  });
+
   test("Agenda de filhos no celular: referência, troca que persiste, desfazer e consulta de data", async () => {
     const p = await page(PHONE);
     try {

@@ -136,3 +136,38 @@ test("falha de leitura lança (o chat trata como indisponível); volume limitado
   assert.ok(r.facts.length <= 14);
   assert.ok(formatGoalsBlock(r).length <= GOALS_MAX_CHARS + 600);
 });
+
+test("intenção priorizar: 'o que devo priorizar?' e variações; 'priorizar meu dia' continua sendo atenção do dia", () => {
+  for (const msg of ["O que devo priorizar?", "o que eu preciso priorizar", "Qual meta devo priorizar?", "o que devo fazer agora nas minhas metas?", "me dá uma recomendação para as metas", "onde focar nas metas"]) {
+    assert.deepEqual(detectGoalsIntent(msg), { kind: "priorizar" }, msg);
+  }
+  assert.equal(detectIntent("me ajuda a priorizar meu dia"), "atencao_hoje");
+  assert.equal(detectGoalsIntent("me ajuda a priorizar meu dia"), null);
+  assert.equal(detectGoalsIntent("o que devo priorizar no trabalho hoje"), null, "só a pergunta solta ou sobre metas");
+  assert.deepEqual(detectGoalsIntent("Como estão minhas metas?"), { kind: "resumo" });
+});
+
+test("coleta (priorizar): recomendações 'O que fazer agora' com números e base, só de A, na ordem de urgência, sem termo bloqueado", async () => {
+  const { db } = fakeDb(A, dataset());
+  const r = await collectGoals({ userId: A, db, blocked: ["acme"], intent: { kind: "priorizar" }, now: NOW });
+  const all = JSON.stringify(r);
+  assert.ok(!all.includes("SEGREDO-B") && !all.includes("777"), "nada de B");
+  assert.ok(!all.toLowerCase().includes("acme"), "o termo bloqueado nunca sai");
+  const recs = r.facts.filter((f) => f.label === "O que fazer agora");
+  assert.ok(recs.length >= 1 && recs.length <= 3);
+  // Correr 100 km: 20 de 100 até 10/07 (8 dias), atrasada → primeira; cita projeção, ritmo atual e a base com datas.
+  assert.match(recs[0].text, /Correr 100 km: Para chegar a 100 km até 10\/07\/2026, precisa de cerca de 70 km por semana \(projeção\); nas últimas 4 semanas fez cerca de 5 km por semana\./);
+  assert.match(recs[0].text, /base: 1 registro de 05\/06 a 02\/07 · último em 25\/06\/2026 · prazo 10\/07\/2026 · hoje 02\/07\/2026; ação sugerida na tela Metas: registrar progresso/);
+  assert.ok(recs.some((f) => f.omitted), "a meta com termo bloqueado aparece omitida");
+  const bloco = formatGoalsBlock(r);
+  assert.match(bloco, /O que fazer agora/);
+  assert.match(bloco, /Você só lê: não diga que registrou/);
+  assert.deepEqual(r.facts.map((f) => f.tag), r.facts.map((_, i) => `M${i + 1}`));
+});
+
+test("coleta (priorizar) sem nada urgente: diz que nenhuma meta pede ação agora", async () => {
+  const { db } = fakeDb(A, { goals: [goal("ok", A, { titulo: "Tranquila", prazo: null })], goal_progress: [prog("p", A, "ok", 1, "2026-07-01")], goal_milestones: [], goal_tasks: [], tasks: [] });
+  const r = await collectGoals({ userId: A, db, blocked: [], intent: { kind: "priorizar" }, now: NOW });
+  assert.match(r.facts[0].text, /nenhuma meta pede ação agora/);
+  assert.ok(!r.facts.some((f) => f.label === "O que fazer agora" && f.source.id !== "recomendacoes"));
+});
