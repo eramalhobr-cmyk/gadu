@@ -29,6 +29,8 @@ import { AdminPage } from "./AdminPage";
 import type { FaceMode } from "./robot-engine";
 import { canListen, canSpeak, createRecognizer, SHORT_REPLY, Speaker, stripSourceTags } from "@/lib/speech";
 import { canRecord, createCloudRecognizer } from "@/lib/voz/gravador";
+import { esperaEnvioMs } from "@/lib/voz/fluxo-voz";
+import { tocarSinal, type TipoSinal } from "@/lib/voz/sinal-mic";
 import { chatFailure, MSG, micErrorMessage, parseRetryCommand, RETRY_LABEL, spokenFailure, type Failure } from "@/lib/errors";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { ConversationsDrawer } from "./ConversationsDrawer";
@@ -81,7 +83,7 @@ type Target = { kind: "project" | "agent"; id: number; name: string } | null;
 
 const LS_DRAFT = "gadu.draft";
 const LS_PREFS = "gadu.prefs";
-const DEFAULT_PREFS: Prefs = { voice: true, handsFree: false, voiceURI: "", rate: 1, autoSend: false, shortVoice: false, cloudVoice: false, naturalVoice: false };
+const DEFAULT_PREFS: Prefs = { voice: true, handsFree: false, voiceURI: "", rate: 1, autoSend: false, shortVoice: false, cloudVoice: false, naturalVoice: false, micSound: true };
 
 function readPrefs(): Prefs {
   try {
@@ -99,6 +101,8 @@ function readPrefs(): Prefs {
       // Transcrição na nuvem (paga, pelo AI Gateway): só com escolha explícita em Ajustes.
       cloudVoice: p.cloudVoice === true,
       naturalVoice: p.naturalVoice === true,
+      // Bipe baixo ao abrir e fechar o microfone (fluidez da conversa): ligado por padrão, dá para desligar em Ajustes.
+      micSound: p.micSound !== false,
     };
   } catch {
     return DEFAULT_PREFS;
@@ -187,6 +191,8 @@ export function GaduApp(props: {
   const [voiceSheet, setVoiceSheet] = useState(false);
   useNivel(chatAvaRef, listening ? "listening" : mode);
   const [heard, setHeard] = useState<string | null>(null);
+  /** Primeira mensagem desta sessão de voz: a tela de escuta mostra só o que foi dito e respondido desde que abriu. */
+  const [voiceFrom, setVoiceFrom] = useState(0);
   const voiceSheetRef = useRef(false);
   useEffect(() => { voiceSheetRef.current = voiceSheet; }, [voiceSheet]);
   /** Confirmação falada (UX-3): fila das ações a confirmar, etapa atual e comandos enviados aos cartões. */
@@ -254,8 +260,13 @@ export function GaduApp(props: {
   useEffect(() => {
     try { localStorage.setItem(LS_PREFS, JSON.stringify(prefs)); } catch {}
     handsFreeRef.current = prefs.handsFree;
-    if (speaker) { speaker.prefs = { voiceURI: prefs.voiceURI, rate: prefs.rate }; speaker.maxChars = prefs.shortVoice ? SHORT_REPLY : 0; }
-  }, [prefs, speaker]);
+    if (speaker) {
+      speaker.prefs = { voiceURI: prefs.voiceURI, rate: prefs.rate };
+      speaker.maxChars = prefs.shortVoice ? SHORT_REPLY : 0;
+      // Voz natural frase a frase (fluidez): a resposta começa a ser falada na 1ª frase, não depois de chegar inteira.
+      speaker.natural = Boolean(props.naturalVoiceEnabled && prefs.naturalVoice && !prefs.shortVoice);
+    }
+  }, [prefs, speaker, props.naturalVoiceEnabled]);
   useEffect(() => { logRef.current?.scrollTo({ top: logRef.current.scrollHeight }); }, [messages, tab]);
 
   const refreshPending = useCallback(async () => {
@@ -283,6 +294,10 @@ export function GaduApp(props: {
     // Nuvem só para o ditado; a confirmação falada (sim/não) segue no aparelho: curta, grátis e sem espera.
     const nuvem = prefsRef.current.cloudVoice && !cloudOffRef.current && !confirmListenRef.current && canRecord();
     if (!nuvem && !canListen()) return;
+    // Bipe ao abrir e ao fechar (uma vez por microfone): dá para saber, sem olhar, quando o GaDu está ouvindo.
+    let fechou = false;
+    const sinal = (tipo: TipoSinal) => { if (prefsRef.current.micSound) tocarSinal(tipo); };
+    const fechar = () => { if (!fechou) { fechou = true; sinal("fechar"); } };
     const handlers = {
       onText: (text: string, final: boolean) => {
         if (!mine()) return;
@@ -295,13 +310,14 @@ export function GaduApp(props: {
         // Palco de voz (UX-7): cada trecho reconhecido é um sinal de fala para o avatar (no celular, o único sinal real).
         if (text) voiceLevel.pulse(final ? 0.6 : 0.9, performance.now());
         setDraft(text);
-        // Tela de escuta aberta: a fala final vai para a contagem de 3 s (dá para cancelar ou corrigir).
+        // Tela de escuta aberta: a fala final vai para o "Entendi" (envio na hora no modo conversa; senão 1,2 s para cancelar).
         if (final && text && voiceSheetRef.current) { setHeard(text); return; }
         // Envio automático só se a pessoa escolheu (ou no modo mãos-livres, que depende disso).
         if (final && text && (prefsRef.current.autoSend || prefsRef.current.handsFree)) void sendRef.current(text, { voice: true });
       },
       onEnd: () => {
         if (!mine()) return;
+        fechar();
         setTranscrevendo(false);
         setListening(false);
         setMode((m) => (m === "listening" ? "idle" : m));
@@ -309,6 +325,7 @@ export function GaduApp(props: {
       },
       onError: (code: string, detalhe?: string) => {
         if (!mine()) return;
+        fechar();
         setTranscrevendo(false);
         setListening(false);
         setMode("idle");
@@ -319,7 +336,7 @@ export function GaduApp(props: {
         // Quem está usando a voz ouve o aviso (menos o "não ouvi nada", que se repetiria no modo conversa).
         if (text && code !== "no-speech" && prefsRef.current.voice) speaker?.announce(text);
       },
-      onProcessing: () => { if (mine()) setTranscrevendo(true); },
+      onProcessing: () => { if (mine()) { fechar(); setTranscrevendo(true); } },
     };
     const rec = nuvem ? createCloudRecognizer(handlers) : createRecognizer(handlers);
     if (!rec) return;
@@ -327,6 +344,7 @@ export function GaduApp(props: {
     // Nunca deixa o microfone aberto indefinidamente: para sozinho depois de 20 s.
     setTimeout(() => { if (recRef.current === rec) { try { rec.stop(); } catch {} } }, 20_000);
     try {
+      sinal("abrir");
       rec.start();
       setListening(true);
       setMode("listening");
@@ -492,7 +510,6 @@ export function GaduApp(props: {
     const ctrl = new AbortController();
     abortRef.current = ctrl;
     let answer = "";
-    const natural = props.naturalVoiceEnabled && prefs.naturalVoice && !prefs.shortVoice && prefs.voice;
     let spoke = false;
     let answerStarted = false;
     // Ações propostas nesta resposta que a confirmação falada vai ler (só quando a pessoa falou).
@@ -540,7 +557,8 @@ export function GaduApp(props: {
             answer += ev.text;
             if (!answerStarted) { answerStarted = true; if (!(prefs.voice && canSpeak())) setMode("speaking"); }
             setMessages((ms) => ms.map((m) => (m.id === botId ? { ...m, content: answer } : m)));
-            if (prefs.voice && speaker && !natural) { speaker.push(ev.text); spoke = true; }
+            // Voz do aparelho ou voz natural: as duas falam frase a frase, enquanto a resposta chega (speaker.natural).
+            if (prefs.voice && speaker) { speaker.push(ev.text); spoke = true; }
           } else if (ev.t === "sources") {
             setMessages((ms) => ms.map((m) => (m.id === botId ? { ...m, sources: { items: ev.items, unavailable: ev.unavailable } } : m)));
           } else if (ev.t === "events") {
@@ -564,6 +582,8 @@ export function GaduApp(props: {
             // "Abre o Financeiro" não grava nada: abre a tela na hora, sem cartão. Gravações sempre viram cartão.
             const { cards: rest, destino, guia } = splitNavegacao(ev.items as ChatAction[]);
             if (rest.length) addActions(rest, (a) => a.kind);
+            // Abrir uma tela ou o guia pela voz: a tela de escuta sai da frente para mostrar o destino.
+            if ((destino || guia) && voiceSheetRef.current) setVoiceSheet(false);
             if (destino) setTab(destino);
             if (guia) openGuideRef.current();
           } else if (ev.t === "notice") {
@@ -601,8 +621,7 @@ export function GaduApp(props: {
       const pendentes = toConfirm.filter(({ id }) => !cardsRef.current[id]);
       const voiceConfirm = pendentes.length > 0 && !ctrl.signal.aborted && prefsRef.current.voice && canSpeak() && canListen();
       if (voiceConfirm) { confirmQ.current = pendentes; confirmStep.current = 0; confirmTotal.current = pendentes.length; }
-      if (natural && answer && speaker && !ctrl.signal.aborted) void speaker.announceNatural(answer);
-      else if (spoke && speaker) speaker.flush();
+      if (spoke && speaker) speaker.flush();
       else if (voiceConfirm) { setMode("idle"); setTimeout(() => { if (confirmQ.current === pendentes && confirmStage.current === null) confirmFns.current.next(); }, 300); }
       else {
         setMode("idle");
@@ -610,7 +629,7 @@ export function GaduApp(props: {
         if (answer && !ctrl.signal.aborted && handsFreeRef.current) setTimeout(() => { if (modeRef.current === "idle" && !busyRef.current && !listeningRef.current) listenRef.current(); }, 600);
       }
     }
-  }, [busy, conversationId, failChat, prefs.voice, prefs.naturalVoice, prefs.shortVoice, props.naturalVoiceEnabled, refreshPending, speaker, props.morningLink, props.financeEnabled, props.admin, target]);
+  }, [busy, conversationId, failChat, prefs.voice, refreshPending, speaker, props.morningLink, props.financeEnabled, props.admin, target]);
 
   const modeRef = useRef(mode);
   useEffect(() => { modeRef.current = mode; }, [mode]);
@@ -642,7 +661,8 @@ export function GaduApp(props: {
     speaker.onIdle = () => {
       setMode("idle");
       if (confirmFns.current.idle()) return;
-      if (handsFreeRef.current) setTimeout(() => { if (modeRef.current === "idle" && !busyRef.current && !listeningRef.current) listenRef.current(); }, 400);
+      // Pausa curta antes de reabrir: evita que o microfone pegue o fim da própria fala.
+      if (handsFreeRef.current) setTimeout(() => { if (modeRef.current === "idle" && !busyRef.current && !listeningRef.current) listenRef.current(); }, 300);
     };
   }, [speaker]);
 
@@ -872,15 +892,30 @@ export function GaduApp(props: {
     if (busy || mode === "speaking") { abortRef.current?.abort(); speaker?.cancel(); setMode("idle"); }
     setHeard(null);
     setDraft("");
+    setVoiceFrom(messages.length);
     setVoiceSheet(true);
     listen();
   }
-  /** Envia o que foi falado: fecha a tela de escuta e mostra a resposta no painel (ou na Conversa). */
+  /** Envia o que foi falado. A tela de escuta continua aberta (Pensando → Falando → Ouvindo de novo no modo conversa);
+   * a resposta também fica no painel (ou na Conversa) para quando a tela fechar. */
   function sendHeard(text: string) {
-    setVoiceSheet(false);
     setHeard(null);
     if (tabRef.current !== "conversa") openAssist(true);
     void send(text, { voice: true });
+  }
+  /** Toque no microfone enquanto o GaDu pensa ou fala: interrompe e já abre o microfone (barge-in por toque). */
+  function interruptAndListen() {
+    speaker?.unlock();
+    if (confirmStage.current !== null || confirmQ.current.length) cancelConfirm();
+    abortRef.current?.abort();
+    speaker?.cancel();
+    setMode("idle");
+    setHeard(null);
+    setDraft("");
+    const t0 = Date.now();
+    // Espera a resposta interrompida terminar de fechar (busy volta a false) para o microfone poder abrir.
+    const tentar = () => { if (!busyRef.current || Date.now() - t0 > 1500) listenRef.current(); else setTimeout(tentar, 50); };
+    setTimeout(tentar, 0);
   }
   function closeVoice() {
     try { recRef.current?.stop(); } catch {}
@@ -955,6 +990,17 @@ export function GaduApp(props: {
 
   /** Ligações visíveis (UX-7): chips de meta nas tarefas e nos projetos; tocar abre a tela Metas. */
   const linksValue = useMemo(() => ({ goals: props.goalsEnabled, open: (v: ViewId) => setTab(v) }), [props.goalsEnabled]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** O último pedido falado e a resposta dele (ou o aviso), desde que a tela de escuta abriu. */
+  const voiceTurn = useMemo(() => {
+    let said = "", answer = "", notice = "";
+    for (let i = messages.length - 1; i >= voiceFrom; i--) {
+      const m = messages[i];
+      if (m.role === "user") { said = m.content; break; }
+      if (m.role === "assistant" && m.content && !answer) answer = stripSourceTags(m.content);
+      if (m.role === "notice" && m.content && !notice) notice = m.content;
+    }
+    return { said, reply: said ? answer || notice : "" };
+  }, [messages, voiceFrom]);
   const stateLabel = { idle: "Em repouso", listening: "Escutando", thinking: "Pensando", speaking: "Respondendo" }[mode];
   const active = listening || busy || mode === "speaking";
   const title = view ? viewDef(view).label : "Ajuda";
@@ -1327,15 +1373,16 @@ export function GaduApp(props: {
       <UndoToast />
       {onboarding && <Onboarding name={name} speaker={speaker} voiceOn={prefs.voice} onSaveName={saveName} onClose={(st) => void closeGuide(st)} />}
       {voiceSheet && (
-        <ListenSheet listening={listening} mode={mode} text={draft} pending={heard} handsFree={prefs.handsFree}
+        <ListenSheet listening={listening} mode={mode} busy={busy} transcrevendo={transcrevendo} text={draft} pending={heard} handsFree={prefs.handsFree}
+          waitMs={esperaEnvioMs(prefs)} said={voiceTurn.said} reply={voiceTurn.reply}
           onHandsFree={(on) => setPrefs({ ...prefs, handsFree: on })}
-          onListen={() => { setHeard(null); setDraft(""); listen(); }} onStop={() => recRef.current?.stop()}
+          onListen={() => { speaker?.unlock(); if (busy || mode === "speaking") { interruptAndListen(); return; } setHeard(null); setDraft(""); listen(); }} onStop={() => recRef.current?.stop()}
           onSend={sendHeard} onCancel={() => setHeard(null)}
           onEdit={() => { closeVoice(); if (tabRef.current === "conversa") document.getElementById("msg")?.focus(); else openAssist(true); }}
           onClose={closeVoice} />
       )}
       {confirm && (
-        <ConfirmSheet question={confirm.question} view={confirm.view} stage={confirm.stage} heard={confirm.heard} step={confirm.step} total={confirm.total}
+        <ConfirmSheet question={confirm.question} view={confirm.view} stage={confirm.stage} heard={confirm.heard} step={confirm.step} total={confirm.total} micOpen={listening} canListen={voiceOk}
           onYes={() => tapConfirm(true)} onNo={() => tapConfirm(false)} onClose={cancelConfirm} />
       )}
       {drawer && (

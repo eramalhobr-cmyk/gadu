@@ -116,7 +116,11 @@ export async function POST(request: Request) {
           return;
         }
         // 2. Limites por provedor (Ajustes): leitura sem custo. Sem esse dado não dá para respeitá-los (fail closed).
-        const spendRows = await safeRpc<unknown>(() => supabase.rpc("month_spend_by_provider"));
+        //     Fluidez: as duas leituras sem custo (gasto por provedor e limites do agente) correm em paralelo; a ordem das checagens não muda.
+        const [spendRows, limAg] = await Promise.all([
+          safeRpc<unknown>(() => supabase.rpc("month_spend_by_provider")),
+          limitesDoAgente(supabase, parsed.data.conversationId ?? null, parsed.data.agentId ?? null),
+        ]);
         const providerSpend = checkProviderSpend(spendRows);
         if (!providerSpend.ok) {
           console.error("chat provider budget validation unavailable");
@@ -125,7 +129,6 @@ export async function POST(request: Request) {
         }
         // 2a. Agente com teto próprio: se o gasto do mês do agente chegou ao teto, para aqui (antes da reserva e da cota).
         //     Sem teto próprio, nada muda. Com teto e sem conseguir ler o gasto, bloqueia (fail closed).
-        const limAg = await limitesDoAgente(supabase, parsed.data.conversationId ?? null, parsed.data.agentId ?? null);
         if (!limAg.ok) {
           send({ t: "notice", kind: "error", text: "Não consegui verificar o teto de gasto deste agente agora. Tente novamente em instantes." });
           return;
@@ -259,7 +262,12 @@ export async function POST(request: Request) {
         let coreSources: { items: SourceItem[]; unavailable: string[] } | null = null;
         // "Atenção hoje" junta agenda, e-mails, tarefas e lembretes: só para agente com as quatro ferramentas.
         const coreTodo = (["agenda", "email", "tarefas", "lembretes"] as const).every((f) => pode(agente, f));
-        if (coreEnabled() && coreTodo && detectIntent(message) === "atencao_hoje" && !profile.error) {
+        const coreVai = coreEnabled() && coreTodo && detectIntent(message) === "atencao_hoje" && !profile.error;
+        // Fluidez: sem o Core (que já traz agenda e e-mails de hoje), a leitura do Google começa já, em paralelo com as
+        // outras leituras abaixo, em vez de esperar por elas. googleContext nunca lança erro (falha vira aviso no contexto).
+        const lerGoogle = () => googleContext(supabase, user.id, message, blocked, taskList, { agenda: pode(agente, "agenda"), email: pode(agente, "email") });
+        const googleCedo = !coreVai || googleIntent(message).week ? lerGoogle() : null;
+        if (coreVai) {
           try {
             const core = await collectAttention({ userId: user.id, db: supabase, google: googleReader(supabase, user.id), blocked });
             coreBlock = formatCoreBlock(core);
@@ -349,7 +357,7 @@ export async function POST(request: Request) {
           }
         }
         // O Core já traz agenda e e-mails de hoje: não lê o Google duas vezes (exceto se pediu a semana).
-        const google = coreBlock && !googleIntent(message).week ? "" : await googleContext(supabase, user.id, message, blocked, taskList, { agenda: pode(agente, "agenda"), email: pode(agente, "email") });
+        const google = googleCedo ? await googleCedo : coreBlock ? "" : await lerGoogle();
         const lastTurn = turns[turns.length - 1];
         if (lastTurn && lastTurn.role === "user") lastTurn.content += "\n\n" + message;
         else turns.push({ role: "user", content: message });
