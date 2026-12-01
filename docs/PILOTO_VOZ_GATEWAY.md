@@ -43,7 +43,7 @@ A pasta `.piloto-voz/` é ignorada pelo git. Endpoints do Gateway: `POST /v4/ai/
 
 ## No app ({D})
 
-- Ajustes → **Transcrição na nuvem**. Com ela ligada, o microfone do GaDu grava, para sozinho depois de 1,6 s de silêncio (ou em 20 s), mostra "Transcrevendo…" e põe o texto no campo, como antes.
+- Ajustes → **Transcrição na nuvem**. Com ela ligada, o microfone do GaDu grava, para sozinho depois de 1,2 s de silêncio (era 1,6 s; ou em 20 s), mostra "Transcrevendo…" e põe o texto no campo, como antes.
 - Código: `src/lib/voz/wav.ts` (montar e conferir o WAV), `src/lib/voz/gravador.ts` (gravação no aparelho), `src/lib/voz/transcricao.ts` (modelos, preço, reserva), `src/app/api/voz/transcrever/route.ts`.
 - Testado: unidade (WAV, modelos, custo, reserva automática), banco (`98_orcamento_transcricao.test.sql`), chamada real ao Gateway (Microsoft e reserva OpenAI) e navegador Chromium com microfone simulado (fala → texto; silêncio → "não ouvi nada").
 - Gasto aparece em Ajustes junto do chat (motor "gateway"); em `usage_events`, `kind = 'transcribe'`, `input_tokens` = segundos de áudio.

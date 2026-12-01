@@ -547,30 +547,51 @@ describe("app com login", () => {
     await p.context().close();
   });
 
-  test("voz em um toque: tela de escuta com letra grande, envio sozinho em 3 s e Cancelar", async () => {
+  test("voz em um toque: tela de escuta mostra Entendi, envia sozinho em 1,2 s, fica aberta com a resposta; Cancelar não envia", async () => {
     let p = await page(PHONE, { voice: "final" });
-    let calls = await mockChat(p);
+    let calls = await mockChat(p, { delay: 300 });
     await p.goto(`${BASE}/app?tab=tarefas`);
     await p.click(".dock-mic");
-    await p.waitForSelector(".listen-status >> text=Enviando em");
+    await p.waitForSelector(".listen-status >> text=Entendi");
     assert.equal(await p.textContent(".listen-text"), "teste de voz");
-    await p.waitForSelector(".listen", { state: "detached", timeout: 6000 });
+    assert.equal(await p.getAttribute(".listen .mic-ind", "data-aberto"), "0", "microfone fechado depois de entender");
+    await p.waitForSelector(".listen-status >> text=Pensando", { timeout: 3000 });
+    // A tela continua aberta: o que foi dito e a resposta aparecem nela (e no painel atrás).
+    await p.waitForSelector(".listen-reply >> text=Resposta de teste.");
+    assert.equal(calls.n, 1, "enviou sozinho depois da janela curta");
+    assert.match(await p.textContent(".listen-text"), /teste de voz/);
+    await p.keyboard.press("Escape");
+    await p.waitForSelector(".listen", { state: "detached" });
     await p.waitForSelector(".assist.open .bub.b >> text=Resposta de teste.");
-    assert.equal(calls.n, 1, "enviou sozinho depois da contagem");
     await p.context().close();
 
     p = await page(PHONE, { voice: "final" });
     calls = await mockChat(p);
     await p.goto(`${BASE}/app?tab=hoje`);
     await p.click(".talk-big");
-    await p.waitForSelector(".listen-status >> text=Enviando em");
+    await p.waitForSelector(".listen-status >> text=Entendi");
     await p.click(".listen-row >> text=Cancelar");
-    await p.waitForTimeout(3500);
+    await p.waitForTimeout(2000);
     assert.equal(calls.n, 0, "Cancelar não envia");
     await p.goBack();
     await p.waitForTimeout(300);
     assert.equal(await p.$(".listen"), null, "Voltar fecha a tela de escuta");
     assert.match(p.url(), /tab=hoje/);
+    await p.context().close();
+  });
+
+  test("conversa contínua na tela de escuta: envia na hora, sem janela de espera; microfone aberto à vista ao ouvir", async () => {
+    const p = await page(PHONE, { voice: "final" });
+    await p.addInitScript(() => { try { const k = "gadu.prefs"; const v = JSON.parse(localStorage.getItem(k) || "{}"); localStorage.setItem(k, JSON.stringify({ ...v, handsFree: true, micSound: false })); } catch {} });
+    const calls = await mockChat(p);
+    await p.goto(`${BASE}/app?tab=hoje`);
+    const t0 = Date.now();
+    await p.click(".dock-mic");
+    await p.waitForSelector(".listen-reply >> text=Resposta de teste.");
+    assert.ok(calls.n >= 1, "enviou");
+    assert.ok(Date.now() - t0 < 2500, `sem a contagem de antes (${Date.now() - t0} ms)`);
+    assert.equal(await p.$(".listen-prog"), null, "sem barra de espera no modo conversa");
+    await p.keyboard.press("Escape");
     await p.context().close();
   });
 
