@@ -113,6 +113,8 @@ button.tl-tag.link-chip { cursor: pointer; min-height: 26px; }
 .prog-goal .s { color: var(--ink-2); font-size: var(--fs-sm); }
 .prog-goal .bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
 .prog-goal .bar i { display: block; height: 100%; background: var(--hot); border-radius: inherit; }
+.prog-rec { border-left: 3px solid var(--sig); }
+.prog-rec > .s:first-child { color: var(--sig); font-size: var(--fs-xs); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
 @media (min-width: 1100px) {
   .today2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
   .today2 > .band-agora, .today2 > .more-opts { grid-column: 1 / -1; }

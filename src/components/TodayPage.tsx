@@ -26,6 +26,8 @@ type GoalSum = {
   concluidas: number;
   pausadas: number;
   atencao: { id: string; titulo: string; pct: number; semDados: boolean; texto: string }[];
+  /** "O que fazer agora" (a recomendação mais urgente de Metas, só dos dados reais). */
+  recomendacao: { goalId: string; titulo: string; texto: string } | null;
 };
 type LateTask = { id: number; title: string; due_date: string | null };
 
@@ -131,6 +133,7 @@ export function TodayPage(props: {
           concluidas: j.concluidas ?? 0,
           pausadas: j.pausadas ?? 0,
           atencao: Array.isArray(j.atencao) ? j.atencao : [],
+          recomendacao: j.recomendacao && typeof j.recomendacao.texto === "string" ? j.recomendacao : null,
         });
       } catch { /* sem metas: a faixa mostra só as tarefas */ }
     })();
@@ -301,7 +304,14 @@ export function TodayPage(props: {
                   { n: goals.pausadas, label: "Pausadas", tone: "mut" },
                 ]} />
               ) : <p className="muted">Nenhuma meta cadastrada.</p>}
-              {goals.atencao.slice(0, 2).map((g) => (
+              {goals.recomendacao && (
+                <button className="prog-goal prog-rec" onClick={() => props.onOpen("metas")}>
+                  <span className="s">O que fazer agora</span>
+                  <span className="t">{goals.recomendacao.titulo}</span>
+                  <span className="s">{goals.recomendacao.texto}</span>
+                </button>
+              )}
+              {goals.atencao.filter((g) => g.id !== goals.recomendacao?.goalId).slice(0, goals.recomendacao ? 1 : 2).map((g) => (
                 <button key={g.id} className="prog-goal" onClick={() => props.onOpen("metas")}>
                   <span className="t">{g.titulo}</span>
                   {!g.semDados && <span className="bar" aria-hidden="true"><i style={{ width: `${Math.max(0, Math.min(100, g.pct))}%` }} /></span>}

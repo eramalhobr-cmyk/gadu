@@ -43,6 +43,7 @@ import { goalsEnabled } from "@/lib/goals/flag";
 import type { MetaDraft } from "@/lib/goals/types";
 import { collectFinance, financeProposalRules, formatFinanceBlock } from "@/lib/core/finance";
 import { financeEnabled } from "@/lib/finance/flag";
+import { aplicarRegra, carregarRegras, completarRegra, financeRegrasEnabled, pedidoRegra } from "@/lib/finance/regras";
 import { modeling3dEnabled } from "@/lib/3d/flag";
 import { comprasEnabled } from "@/lib/compras/flag";
 import { agendaFilhosEnabled } from "@/lib/filhos/flag";
@@ -118,7 +119,11 @@ export async function POST(request: Request) {
           return;
         }
         // 2. Limites por provedor (Ajustes): leitura sem custo. Sem esse dado não dá para respeitá-los (fail closed).
-        const spendRows = await safeRpc<unknown>(() => supabase.rpc("month_spend_by_provider"));
+        //     Fluidez: as duas leituras sem custo (gasto por provedor e limites do agente) correm em paralelo; a ordem das checagens não muda.
+        const [spendRows, limAg] = await Promise.all([
+          safeRpc<unknown>(() => supabase.rpc("month_spend_by_provider")),
+          limitesDoAgente(supabase, parsed.data.conversationId ?? null, parsed.data.agentId ?? null),
+        ]);
         const providerSpend = checkProviderSpend(spendRows);
         if (!providerSpend.ok) {
           console.error("chat provider budget validation unavailable");
@@ -127,7 +132,6 @@ export async function POST(request: Request) {
         }
         // 2a. Agente com teto próprio: se o gasto do mês do agente chegou ao teto, para aqui (antes da reserva e da cota).
         //     Sem teto próprio, nada muda. Com teto e sem conseguir ler o gasto, bloqueia (fail closed).
-        const limAg = await limitesDoAgente(supabase, parsed.data.conversationId ?? null, parsed.data.agentId ?? null);
         if (!limAg.ok) {
           send({ t: "notice", kind: "error", text: "Não consegui verificar o teto de gasto deste agente agora. Tente novamente em instantes." });
           return;
@@ -264,7 +268,12 @@ export async function POST(request: Request) {
         let coreSources: { items: SourceItem[]; unavailable: string[] } | null = null;
         // "Atenção hoje" junta agenda, e-mails, tarefas e lembretes: só para agente com as quatro ferramentas.
         const coreTodo = (["agenda", "email", "tarefas", "lembretes"] as const).every((f) => pode(agente, f));
-        if (coreEnabled() && coreTodo && detectIntent(message) === "atencao_hoje" && !profile.error) {
+        const coreVai = coreEnabled() && coreTodo && detectIntent(message) === "atencao_hoje" && !profile.error;
+        // Fluidez: sem o Core (que já traz agenda e e-mails de hoje), a leitura do Google começa já, em paralelo com as
+        // outras leituras abaixo, em vez de esperar por elas. googleContext nunca lança erro (falha vira aviso no contexto).
+        const lerGoogle = () => googleContext(supabase, user.id, message, blocked, taskList, { agenda: pode(agente, "agenda"), email: pode(agente, "email") });
+        const googleCedo = !coreVai || googleIntent(message).week ? lerGoogle() : null;
+        if (coreVai) {
           try {
             const core = await collectAttention({ userId: user.id, db: supabase, google: googleReader(supabase, user.id), blocked });
             coreBlock = formatCoreBlock(core);
@@ -354,7 +363,7 @@ export async function POST(request: Request) {
           }
         }
         // O Core já traz agenda e e-mails de hoje: não lê o Google duas vezes (exceto se pediu a semana).
-        const google = coreBlock && !googleIntent(message).week ? "" : await googleContext(supabase, user.id, message, blocked, taskList, { agenda: pode(agente, "agenda"), email: pode(agente, "email") });
+        const google = googleCedo ? await googleCedo : coreBlock ? "" : await lerGoogle();
         const lastTurn = turns[turns.length - 1];
         if (lastTurn && lastTurn.role === "user") lastTurn.content += "\n\n" + message;
         else turns.push({ role: "user", content: message });
@@ -485,7 +494,10 @@ export async function POST(request: Request) {
         // Gastos: só propostas (nada é gravado aqui). Só quando a mensagem tinha a intenção de lançar e Finanças está ligado.
         // Descrição com termo bloqueado ou dado sensível é descartada; o valor e a categoria seguem.
         if (finIntent?.kind === "gasto" && gastoProposals.length && !finConversa) {
-          send({ t: "gastos", items: gastoProposals.map((g) => (isSensitive(g.descricao) || blockedTerm(g.descricao, blocked) ? { ...g, descricao: "" } : g)) });
+          // Regras de classificação da pessoa ("Uber → Transporte") valem antes de "a confirmar". Um gasto só: a frase dita também serve para achar o termo.
+          const regras = financeRegrasEnabled() ? await carregarRegras(supabase, user.id) : [];
+          const comRegra = regras.length ? gastoProposals.map((g) => aplicarRegra(g, regras, gastoProposals.length === 1 ? message : undefined)) : gastoProposals;
+          send({ t: "gastos", items: comRegra.map((g) => (isSensitive(g.descricao) || blockedTerm(g.descricao, blocked) ? { ...g, descricao: "" } : g)) });
         }
         // Metas: só propostas (nada é gravado aqui). A etiqueta vira o id real NO SERVIDOR, só entre as metas que a pessoa pode atualizar por aqui.
         let metaSent = false;
@@ -509,9 +521,11 @@ export async function POST(request: Request) {
           acoesOk = [...acoesOk.filter((a) => a.tipo !== "salario_simular"), { ...base, salvar: dele?.tipo === "salario_simular" ? dele.salvar : false }];
         }
         acoesOk = acoesPermitidas(agente, completarAcoesFinanceiras(acoesOk, finConversa));
+        // Regra de classificação dita ("Uber é sempre transporte"): reconhecida por regra, vira cartão de confirmação (nunca grava aqui).
+        if (financeEnabled() && financeRegrasEnabled() && pode(agente, "financas")) acoesOk = acoesPermitidas(agente, completarRegra(acoesOk, pedidoRegra(message)));
         if (acoesOk.length) {
           const { actions, misses } = await resolveAcoes(supabase, user.id, acoesOk, {
-            listaCompras: listaComprasEnabled(), agendaFilhos: agendaFilhosEnabled(), goals: goalsEnabled(), finance: financeEnabled(), modeling3d: modeling3dEnabled(),
+            listaCompras: listaComprasEnabled(), agendaFilhos: agendaFilhosEnabled(), goals: goalsEnabled(), finance: financeEnabled(), regras: financeRegrasEnabled(), modeling3d: modeling3dEnabled(),
             // Agenda do Google só para achar o evento pelo nome (token da própria pessoa, só no servidor).
             calendar: async (from, to) => events(await accessToken(supabase, user.id), from, to),
             // E-mails não lidos só para recalcular as percepções de hoje (ação "percepcao").

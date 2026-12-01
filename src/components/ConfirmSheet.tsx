@@ -3,9 +3,11 @@ import { useEffect } from "react";
 import type { ActionView } from "@/lib/chat-actions";
 import { CardFrame } from "./ConfirmCard";
 import { Icon } from "./ui";
+import { MicIndicador } from "./MicIndicador";
+import { textoConfirmacao } from "@/lib/voz/fluxo-voz";
 
 /** Confirmação falada (UX-3): a pergunta em letra grande, o que a pessoa está dizendo e botões grandes Sim/Não
- * para quem prefere tocar. Só apresentação; o microfone e a fala vêm do app. */
+ * para quem prefere tocar. O indicador mostra se o microfone está aberto (resposta por voz) ou fechado (o GaDu está lendo). Só apresentação; o microfone e a fala vêm do app. */
 export function ConfirmSheet(props: {
   question: string;
   /** O mesmo cartão da conversa (UX-5): o que está sendo confirmado, com os mesmos textos. */
@@ -15,6 +17,10 @@ export function ConfirmSheet(props: {
   heard: string;
   step: number;
   total: number;
+  /** O microfone está aberto agora (esperando "sim" ou "não" por voz). */
+  micOpen?: boolean;
+  /** O aparelho reconhece voz (senão, a resposta é só por toque). */
+  canListen?: boolean;
   onYes: () => void;
   onNo: () => void;
   onClose: () => void;
@@ -24,14 +30,17 @@ export function ConfirmSheet(props: {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [props]);
-  const status = props.stage === "working" ? "Gravando…" : props.stage === "listening" ? "Diga sim ou não" : "Confirme";
+  // Fluidez: diz sem ambiguidade se o GaDu espera a resposta por voz (microfone aberto) ou por toque.
+  const t = textoConfirmacao(props.stage, Boolean(props.micOpen), props.canListen !== false);
   return (
     <div className="listen-wrap" role="dialog" aria-modal="true" aria-labelledby="confirm-q">
       <div className="listen confirm-sheet">
         <button className="icon-btn listen-x" onClick={props.onClose} aria-label="Fechar e decidir depois"><Icon name="x" /></button>
+        <MicIndicador aberto={t.micAberto} />
         <p className="listen-status" role="status" aria-live="polite">
-          {props.stage === "listening" && <span className="confirm-dot" aria-hidden="true" />}{status}{props.total > 1 ? ` · ${props.step} de ${props.total}` : ""}
+          {t.micAberto && <span className="confirm-dot" aria-hidden="true" />}{t.titulo}{props.total > 1 ? ` · ${props.step} de ${props.total}` : ""}
         </p>
+        <span className="listen-cap confirm-como">{t.dica}</span>
         <p className="listen-text" id="confirm-q">{props.question}</p>
         {props.view && <CardFrame icon={props.view.icon} label={props.view.proposed} title={props.view.title} detail={props.view.detail} />}
         {props.heard && <p className="confirm-heard">“{props.heard}”</p>}

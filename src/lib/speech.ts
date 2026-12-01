@@ -1,6 +1,7 @@
 "use client";
 import { MAX_TEXTO_FALA } from "./voz/fala-config.ts";
 import { voiceLevel } from "./voice-level.ts";
+import { FilaFalaNatural, type Sintetizar } from "./voz/fila-fala.ts";
 // Voz grátis do próprio aparelho: reconhecimento (ouvir) e síntese (falar).
 // Se o navegador não suportar, o app continua por texto.
 
@@ -154,30 +155,75 @@ export function splitForSpeech(text: string, max = MAX_UTTERANCE): string[] {
   return out.filter(Boolean);
 }
 
+/** Maior trecho enviado de uma vez à voz natural: curto o bastante para o 1º áudio chegar rápido. */
+export const MAX_TRECHO_NATURAL = Math.min(400, MAX_TEXTO_FALA);
+/** Na voz natural, a 1ª frase precisa ter ao menos isto: um "Claro." solto deixaria um silêncio até o trecho seguinte. */
+export const MIN_PRIMEIRO_NATURAL = 24;
+/** WAV vazio: tocado dentro de um toque, libera o tocador para as próximas respostas no iPhone. */
+const SILENCIO = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
+
+/** Pede a síntese de um trecho à rota do servidor (sessão, orçamento e privacidade ficam lá). */
+async function sintetizarNatural(texto: string, signal: AbortSignal): Promise<Blob> {
+  const r = await fetch("/api/voz/falar", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ texto }),
+    signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
+  });
+  if (!r.ok) throw new Error("voz natural indisponível");
+  const blob = await r.blob();
+  if (!blob.size) throw new Error("áudio vazio");
+  return blob;
+}
+
 /** Fala enquanto o texto chega. A 1ª frase sai logo; as seguintes são agrupadas para soar contínuo.
  * Estabilidade: "terminou" só depois que a resposta inteira chegou (flush) e a fila esvaziou; cada trecho
- * tem um prazo (o iPhone às vezes não avisa o fim); no Chrome, um "despertador" evita que a voz trave. */
+ * tem um prazo (o iPhone às vezes não avisa o fim); no Chrome, um "despertador" evita que a voz trave.
+ * Voz natural (`natural = true`): os mesmos trechos vão para a síntese na nuvem, por frase, em fila (fila-fala.ts),
+ * em vez de esperar a resposta inteira. Se falhar, o resto segue pela voz do aparelho. */
 export class Speaker {
-  private natural: AbortController | null = null;
   private buffer = "";
   private queue = 0;
   private spoken = 0;
   private open = false;
   private keepAlive: ReturnType<typeof setInterval> | null = null;
   private timers = new Set<ReturnType<typeof setTimeout>>();
+  private player: HTMLAudioElement | null = null;
+  private fila: FilaFalaNatural;
   prefs: VoicePrefs = DEFAULT_VOICE;
   /** Respostas faladas curtas (UX-3): limite de caracteres falados por resposta (0 = fala tudo). O resto fica na tela. */
   maxChars = 0;
+  /** Voz natural ligada (Ajustes e servidor): as respostas usam a síntese na nuvem, frase a frase. */
+  natural = false;
   private chars = 0;
   private cut = false;
   onIdle: () => void = () => {};
   onStart: () => void = () => {};
+  constructor(sintetizar: Sintetizar = sintetizarNatural) {
+    this.fila = new FilaFalaNatural({
+      sintetizar,
+      tocar: (audio, signal) => this.tocarAudio(audio, signal),
+      reserva: (texto) => { if (canSpeak()) for (const chunk of splitForSpeech(texto)) this.sayChunk(chunk); },
+      aoComecar: () => this.onStart(),
+      aoAcabar: () => this.maybeIdle(),
+    });
+  }
   private voice(): SpeechSynthesisVoice | undefined {
     const vs = listVoices();
     return (this.prefs.voiceURI && vs.find((v) => v.voiceURI === this.prefs.voiceURI)) || vs[0];
   }
+  private usaNatural(): boolean {
+    return this.natural && typeof Audio !== "undefined";
+  }
   /** iOS só libera a voz depois de um toque: chame dentro do clique. */
   unlock() {
+    if (typeof Audio !== "undefined" && this.natural && !this.fila.ativa) {
+      try {
+        const p = this.player ?? (this.player = new Audio());
+        p.src = SILENCIO;
+        void p.play().catch(() => {});
+      } catch {}
+    }
     if (!canSpeak()) return;
     window.speechSynthesis.getVoices(); // no Chrome a lista de vozes só carrega depois da primeira consulta (evento voiceschanged)
     const u = new SpeechSynthesisUtterance(" ");
@@ -190,18 +236,18 @@ export class Speaker {
   }
   /** Está falando ou ainda esperando o resto da resposta. */
   get active(): boolean {
-    return this.open || this.queue > 0 || this.natural !== null;
+    return this.open || this.queue > 0 || this.fila.ativa;
   }
   push(delta: string) {
     if (!this.open) {
       this.open = true;
-      if (this.queue === 0) { this.chars = 0; this.cut = false; }
+      if (this.queue === 0 && !this.fila.ativa) { this.chars = 0; this.cut = false; this.fila.cancelar(); } // resposta nova: a voz natural tenta de novo
       // Voz presa de uma resposta anterior (acontece no Chrome): limpa antes de começar.
       if (this.queue === 0 && canSpeak() && window.speechSynthesis.speaking) window.speechSynthesis.cancel();
     }
     this.buffer += delta;
     // Frases curtas são juntadas (até ~220 caracteres): menos pausas e entonação mais natural.
-    const min = this.spoken === 0 ? 1 : 90;
+    const min = this.spoken === 0 ? (this.usaNatural() ? MIN_PRIMEIRO_NATURAL : 1) : 90;
     const re = /[.!?…:\n](?=\s)/g;
     let cut = -1;
     let m: RegExpExecArray | null;
@@ -220,14 +266,14 @@ export class Speaker {
   flush() {
     if (this.buffer.trim()) this.say(this.buffer);
     this.buffer = "";
-    if (this.cut) this.sayChunk(TAIL_LINE);
+    if (this.cut) { if (this.usaNatural() && !this.fila.usandoReserva) this.fila.por(TAIL_LINE); else this.sayChunk(TAIL_LINE); }
     this.cut = false;
     this.open = false;
     this.maybeIdle();
   }
   cancel() {
-    this.natural?.abort();
-    this.natural = null;
+    this.fila.cancelar();
+    this.player?.pause();
     this.chars = 0;
     this.cut = false;
     this.buffer = "";
@@ -237,56 +283,49 @@ export class Speaker {
     this.stopTimers();
     if (canSpeak()) window.speechSynthesis.cancel();
   }
-  /** Síntese opcional para a resposta inteira. Na falha, usa o mesmo leitor local. */
-  async announceNatural(text: string) {
+  /** Lê um texto pronto (botão Ouvir dos painéis, teste em Ajustes) com a voz natural, frase a frase.
+   * O 1º trecho começa a tocar sem esperar o resto ser sintetizado. Sem limite de tamanho: cada trecho é curto. */
+  announceNatural(text: string) {
+    this.cancel();
     const clean = speakable(text);
     if (!clean || !/[\p{L}\p{N}]/u.test(clean)) { this.maybeIdle(); return; }
-    if (clean.length > MAX_TEXTO_FALA || typeof Audio === "undefined") {
-      this.announce(clean);
-      return;
-    }
-    this.cancel();
-    const ctrl = new AbortController();
-    this.natural = ctrl;
-    this.onStart();
-    let url: string | undefined;
-    let audio: HTMLAudioElement | undefined;
-    let playbackDeadline: ReturnType<typeof setTimeout> | undefined;
-    try {
-      const response = await fetch("/api/voz/falar", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ texto: clean }),
-        signal: AbortSignal.any([ctrl.signal, AbortSignal.timeout(20_000)]),
-      });
-      if (!response.ok) throw new Error("voz natural indisponível");
-      const blob = await response.blob();
-      if (ctrl.signal.aborted) return;
-      url = URL.createObjectURL(blob);
-      const player = new Audio(url);
-      audio = player;
-      player.playbackRate = this.prefs.rate;
-      await new Promise<void>((resolve, reject) => {
-        playbackDeadline = setTimeout(() => reject(new Error("tempo de reprodução excedido")), 240_000);
-        player.onended = () => resolve();
-        player.onerror = () => reject(new Error("áudio indisponível"));
-        ctrl.signal.addEventListener("abort", () => { player.pause(); resolve(); }, { once: true });
-        void player.play().catch(reject);
-      });
-    } catch {
-      if (ctrl.signal.aborted) return;
-      this.natural = null;
-      this.announce(clean);
-    } finally {
-      clearTimeout(playbackDeadline);
-      if (audio) { audio.pause(); audio.removeAttribute("src"); audio.load(); }
-      if (url) URL.revokeObjectURL(url);
-      if (this.natural === ctrl) this.natural = null;
-      if (!ctrl.signal.aborted) this.maybeIdle();
-    }
+    const [natural, max] = [this.natural, this.maxChars];
+    this.natural = true;
+    this.maxChars = 0;
+    try { this.push(clean); this.flush(); } finally { this.natural = natural; this.maxChars = max; }
+  }
+  private tocarAudio(audio: Blob, signal: AbortSignal): Promise<void> {
+    return new Promise<void>((resolve, reject) => {
+      if (signal.aborted) { resolve(); return; }
+      const url = URL.createObjectURL(audio);
+      const p = this.player ?? (this.player = new Audio());
+      let fim = false;
+      // Palco de voz (UX-7): sem aviso por palavra no áudio, o avatar recebe impulsos leves enquanto toca.
+      const pulso = setInterval(() => voiceLevel.pulse(0.7, performance.now()), 180);
+      const prazo = setTimeout(() => terminar(new Error("tempo de reprodução excedido")), 120_000);
+      const aoAbortar = () => { p.pause(); terminar(); };
+      const terminar = (erro?: unknown) => {
+        if (fim) return;
+        fim = true;
+        clearInterval(pulso);
+        clearTimeout(prazo);
+        p.onended = null;
+        p.onerror = null;
+        signal.removeEventListener("abort", aoAbortar);
+        URL.revokeObjectURL(url);
+        if (erro) reject(erro);
+        else resolve();
+      };
+      p.onended = () => terminar();
+      p.onerror = () => terminar(new Error("áudio indisponível"));
+      signal.addEventListener("abort", aoAbortar, { once: true });
+      p.src = url;
+      p.defaultPlaybackRate = p.playbackRate = Math.min(1.6, Math.max(0.7, this.prefs.rate || 1));
+      void p.play().catch((e) => terminar(e ?? new Error("reprodução recusada")));
+    });
   }
   private maybeIdle() {
-    if (this.queue === 0 && !this.open && !this.buffer && !this.natural) {
+    if (this.queue === 0 && !this.open && !this.buffer && !this.fila.ativa) {
       this.spoken = 0;
       this.stopTimers();
       this.onIdle();
@@ -298,10 +337,12 @@ export class Speaker {
     for (const t of this.timers) clearTimeout(t);
     this.timers.clear();
   }
-  /** Frase de teste para a tela de Ajustes. */
+  /** Frase de teste para a tela de Ajustes (sempre a voz do aparelho escolhida ali). */
   test(text = "Oi! Esta é a minha voz. Posso falar mais rápido ou mais devagar, como você preferir.") {
     this.cancel();
-    this.say(text);
+    const natural = this.natural;
+    this.natural = false;
+    try { this.say(text); } finally { this.natural = natural; }
   }
   /** Fala uma frase do próprio app (confirmações, avisos), sem limite de tamanho; entra na fila depois do que já está sendo falado. */
   announce(text: string) {
@@ -311,12 +352,17 @@ export class Speaker {
   }
   private say(text: string) {
     let clean = speakable(text);
-    if (!clean || !/[\p{L}\p{N}]/u.test(clean) || !canSpeak() || this.cut) return;
+    const natural = this.usaNatural() && !this.fila.usandoReserva;
+    if (!clean || !/[\p{L}\p{N}]/u.test(clean) || (!natural && !canSpeak()) || this.cut) return;
     if (this.maxChars > 0) {
       if (this.chars > 0 && this.chars + clean.length > this.maxChars) { this.cut = true; return; }
       // Primeiro trecho já longo demais: fala só a primeira frase dele.
       if (this.chars === 0 && clean.length > this.maxChars * 1.3) { clean = splitForSpeech(clean, this.maxChars)[0]; this.cut = true; }
       this.chars += clean.length;
+    }
+    if (natural) {
+      for (const chunk of splitForSpeech(clean, MAX_TRECHO_NATURAL)) { this.spoken++; this.fila.por(chunk); }
+      return;
     }
     // Trechos curtos: o Chrome do Android corta falas longas.
     for (const chunk of splitForSpeech(clean)) this.sayChunk(chunk);

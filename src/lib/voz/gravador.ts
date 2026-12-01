@@ -8,8 +8,9 @@ import { montarWav, reduzirTaxa, volume } from "./wav.ts";
 
 /** Volume a partir do qual conta como fala. */
 const LIMIAR = 0.02;
-/** Silêncio depois de falar que encerra a gravação. */
-const SILENCIO_MS = 1600;
+/** Silêncio depois de falar que encerra a gravação. Era 1,6 s; 1,2 s ainda tolera uma pausa para respirar
+ * e tira 0,4 s de espera de cada fala (fluidez da conversa). */
+export const SILENCIO_MS = 1200;
 /** Sem fala nenhuma nesse tempo: desiste ("não ouvi nada"). */
 const ESPERA_MS = 7000;
 
