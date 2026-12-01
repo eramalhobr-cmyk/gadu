@@ -74,7 +74,7 @@ export function InvestListaPainel({ itens, max }: { itens: ItemLista[]; max: num
     <Panel title="Minha lista" icon="coin" action={<span className={styles.contador}>{itens.length} de {max}</span>}>
       <form className={styles.form} onSubmit={buscar} role="search">
         <Field label="Buscar ação por código ou nome">
-          <input value={busca} maxLength={40} onChange={(e) => setBusca(e.target.value)} placeholder="PETR4, Nvidia…" disabled={gravando || cheia} autoComplete="off" />
+          <input className="field" type="search" value={busca} maxLength={40} onChange={(e) => setBusca(e.target.value)} placeholder="PETR4, Nvidia…" disabled={gravando || cheia} autoComplete="off" />
         </Field>
         <button className="btn btn-pri" disabled={gravando || buscando || cheia || busca.trim().length < 2}>{buscando ? "Buscando…" : "Buscar"}</button>
       </form>
