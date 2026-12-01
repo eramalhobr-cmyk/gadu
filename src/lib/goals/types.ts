@@ -36,7 +36,7 @@ export type Goal = {
 };
 export type Registro = { id: string; goal_id: string; valor: number; data: string; origem: Origem; nota: string | null; created_at?: string };
 export type Marco = { id: string; goal_id: string; titulo: string; data_alvo: string | null; ordem: number; concluido_em: string | null };
-export type TarefaVinculada = { goal_id: string; task_id: number; title: string; status: "open" | "done" | "cancelled"; due_date: string | null };
+export type TarefaVinculada = { goal_id: string; task_id: number; title: string; status: "open" | "done" | "cancelled"; due_date: string | null; /** Quando foi concluída (timestamptz), se conhecido. Usado só no ritmo das recomendações. */ done_at?: string | null };
 
 export type Situacao = "no_ritmo" | "atrasada" | "vencida" | "sem_prazo" | "sem_dados" | "batida" | "concluida" | "pausada" | "arquivada";
 export const SITUACAO_LABEL: Record<Situacao, string> = {

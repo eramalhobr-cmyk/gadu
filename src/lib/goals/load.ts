@@ -2,6 +2,7 @@
 // Usado pelas rotas, pela fonte `goals` do Core e pelo resumo do Hoje. Qualquer erro de leitura lança (o chamador decide: 503 ou "indisponível").
 import type { SessionDb } from "../core/types.ts";
 import { montarMeta } from "./calc.ts";
+import type { DadosMeta } from "./recomendacoes.ts";
 import type { Goal, Marco, MetaView, Registro, TarefaVinculada } from "./types.ts";
 
 export const GOAL_COLS = "id, titulo, descricao, categoria, categoria_nome, medicao, unidade, agregacao, valor_inicial, valor_alvo, inicio, prazo, status, concluida_em";
@@ -32,12 +33,12 @@ export async function loadTarefas(db: SessionDb, userId: string, goalIds?: strin
   const rows = ((links.data ?? []) as Rows).filter((l) => !goalIds || goalIds.includes(String(l.goal_id)));
   if (!rows.length) return [];
   const ids = [...new Set(rows.map((l) => num(l.task_id)))];
-  const tasks = await db.from("tasks").select("id, title, status, due_date").eq("user_id", userId).in("id", ids).limit(5000);
+  const tasks = await db.from("tasks").select("id, title, status, due_date, done_at").eq("user_id", userId).in("id", ids).limit(5000);
   if (tasks.error) throw new Error("goals_leitura");
   const byId = new Map(((tasks.data ?? []) as Rows).map((t) => [num(t.id), t]));
   return rows.flatMap((l) => {
     const t = byId.get(num(l.task_id));
-    return t ? [{ goal_id: String(l.goal_id), task_id: num(t.id), title: String(t.title), status: t.status as TarefaVinculada["status"], due_date: (t.due_date as string | null) ?? null }] : [];
+    return t ? [{ goal_id: String(l.goal_id), task_id: num(t.id), title: String(t.title), status: t.status as TarefaVinculada["status"], due_date: (t.due_date as string | null) ?? null, done_at: (t.done_at as string | null) ?? null }] : [];
   });
 }
 
@@ -74,6 +75,11 @@ export async function loadAgenda(db: SessionDb, userId: string, goalId?: string,
 
 /** Todas as metas da pessoa (menos arquivadas, a não ser que `incluirArquivadas`) já com progresso e ritmo. Filtra também por user_id (a SESSÃO), como defesa em profundidade além da RLS. */
 export async function loadMetas(db: SessionDb, userId: string, hoje: string, opts: { incluirArquivadas?: boolean } = {}): Promise<MetaView[]> {
+  return (await loadDadosMetas(db, userId, hoje, opts)).map((d) => d.meta);
+}
+
+/** Como `loadMetas`, mas com os registros, marcos e tarefas de cada meta (base das recomendações). Mesmas consultas, mesma sessão. */
+export async function loadDadosMetas(db: SessionDb, userId: string, hoje: string, opts: { incluirArquivadas?: boolean } = {}): Promise<DadosMeta[]> {
   const [goals, prog, marcos] = await Promise.all([
     db.from("goals").select(GOAL_COLS).eq("user_id", userId).order("created_at", { ascending: false }).limit(300),
     db.from("goal_progress").select(PROGRESS_COLS).eq("user_id", userId).order("data", { ascending: false }).limit(10000),
@@ -85,7 +91,10 @@ export async function loadMetas(db: SessionDb, userId: string, hoje: string, opt
   const ms = ((marcos.data ?? []) as Rows).map(toMarco);
   return ((goals.data ?? []) as Rows).map(toGoal)
     .filter((g) => opts.incluirArquivadas || g.status !== "arquivada")
-    .map((g) => montarMeta(g, regs.filter((r) => r.goal_id === g.id), ms.filter((m) => m.goal_id === g.id), tarefas.filter((t) => t.goal_id === g.id), hoje));
+    .map((g) => {
+      const registros = regs.filter((r) => r.goal_id === g.id), marcosG = ms.filter((m) => m.goal_id === g.id), tarefasG = tarefas.filter((t) => t.goal_id === g.id);
+      return { meta: montarMeta(g, registros, marcosG, tarefasG, hoje), registros, marcos: marcosG, tarefas: tarefasG };
+    });
 }
 
 /** Resumo: contagens por situação e as metas que pedem atenção. */
