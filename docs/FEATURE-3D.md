@@ -55,7 +55,9 @@ Escopo entregue: pedido em texto → código OpenSCAD paramétrico pela IA → r
 
 **Exportação.** STL binário e 3MF comum (zip com `[Content_Types].xml`, `_rels/.rels` e `3D/3dmodel.model`, unidade mm, vértices soldados), ambos testados em unidade. O **3MF "A1 PLA 0.4"** tem a função pronta (`injectIntoTemplate` em `threemf.ts`: troca só `<resources>` e `<build>` do `3D/3dmodel.model` e copia o resto do projeto byte a byte), testada com um modelo **fictício**, mas o botão está **desativado** ("Aguardando o modelo de projeto do Eduardo") e `A1_TEMPLATE_AVAILABLE = false`.
 
-**Como o Eduardo envia o modelo de projeto:** no Bambu Studio, abra um projeto novo, escolha a impressora **Bambu Lab A1**, bico **0.4** e filamento **PLA** (perfis padrão da Bambu), sem nenhum objeto, e salve como `a1-pla-04.3mf` (Arquivo › Salvar projeto). Entregue o arquivo à IA que continuar o 3D (por exemplo colocando-o em `docs/` ou na pasta combinada na conversa). A IA então: (1) lista o conteúdo do zip e valida que `3D/3dmodel.model`, `Metadata/project_settings.config` e `Metadata/model_settings.config` existem; (2) ajusta `injectIntoTemplate` para o que o arquivo real exigir (a spec marca isso como **[A confirmar]**: objetos novos no Bambu Studio costumam precisar de uma entrada em `model_settings.config`); (3) abre o resultado num Bambu Studio atual para conferir que a A1/PLA/0.4 continuam selecionados; (4) decide onde guardar o modelo (bucket privado por pessoa, como na spec, ou arquivo no repositório se for só do Eduardo) e liga o botão.
+**Decisão do Eduardo (30/11/2026): o modelo 3MF da A1 não é mais necessário.** Ele gerou um arquivo no GaDu, abriu no Bambu Studio, escolheu a impressora lá e imprimiu: ficou ótimo. O botão "3MF A1 PLA 0.4" saiu da tela e o item saiu das pendências; `injectIntoTemplate` continua no código, testada, sem uso. Seguimos com STL e 3MF comum, melhorando o gerador sempre que houver motivo. O parágrafo abaixo fica só como registro.
+
+**(Histórico, não vale mais) Como o Eduardo enviaria o modelo de projeto:** no Bambu Studio, abra um projeto novo, escolha a impressora **Bambu Lab A1**, bico **0.4** e filamento **PLA** (perfis padrão da Bambu), sem nenhum objeto, e salve como `a1-pla-04.3mf` (Arquivo › Salvar projeto). Entregue o arquivo à IA que continuar o 3D (por exemplo colocando-o em `docs/` ou na pasta combinada na conversa). A IA então: (1) lista o conteúdo do zip e valida que `3D/3dmodel.model`, `Metadata/project_settings.config` e `Metadata/model_settings.config` existem; (2) ajusta `injectIntoTemplate` para o que o arquivo real exigir (a spec marca isso como **[A confirmar]**: objetos novos no Bambu Studio costumam precisar de uma entrada em `model_settings.config`); (3) abre o resultado num Bambu Studio atual para conferir que a A1/PLA/0.4 continuam selecionados; (4) decide onde guardar o modelo (bucket privado por pessoa, como na spec, ou arquivo no repositório se for só do Eduardo) e liga o botão.
 
 **Limitações do 3D-1:** sem imagem do render para a IA ver no refinamento; sem voz própria na tela (o teclado do celular já dita); nada é salvo (recarregar a página perde a peça; "Voltar uma versão" vale só enquanto a tela está aberta); o `.scad` da IA pode falhar (o botão "Pedir correção à IA" reenvia o erro); qualidade do código depende do modelo barato (os 10 testes de peças de referência dos critérios de pronto ainda **não** foram feitos: exigem a IA real e custo); o cabeçalho da tela mostra "Ajuda" porque a tela reaproveita o invólucro das páginas de conteúdo (como o Guia).
 
@@ -63,7 +65,7 @@ Escopo entregue: pedido em texto → código OpenSCAD paramétrico pela IA → r
 | Fase | Entrega | Status |
 |---|---|---|
 | 3D-0 | Esta especificação | feita (documento) |
-| 3D-1 (MVP) | Peça por conversa → OpenSCAD → STL e 3MF (comum e "A1 PLA 0.4") | **desenvolvido e testado localmente** (Beta, interruptor desligado); 3MF A1 e salvar versões ficam pendentes |
+| 3D-1 (MVP) | Peça por conversa → OpenSCAD → STL e 3MF | **desenvolvido e testado localmente** (Beta, interruptor desligado). O 3MF "A1 PLA 0.4" saiu do escopo (decisão de 30/11/2026) |
 | 3D-2 | Figura a partir de foto com modelos abertos gratuitos + reparo de malha | planejado, P2 |
 | 3D-3 | Envio direto para a A1 pela rede local (ponte local) | planejado, P3 (depois) |
 
@@ -160,10 +162,38 @@ O app não usa nenhum desses projetos: não há kittycad, zoo, cadquery, build12
 | [elalish/manifold](https://github.com/elalish/manifold) | Apache-2.0 | Já roda por dentro do nosso OpenSCAD; útil no 3D-2 para reparo de malha |
 | [ha-bambulab](https://github.com/greghesp/ha-bambulab), `bambulabs_api` | MIT | Só para o 3D-3, com ponte local. Desde 2025 a A1 exige modo LAN + desenvolvedor para controle por terceiros |
 
-**Prioridades que saem daqui:**
-1. Ligar o 3MF "A1 PLA 0.4", conferindo `Metadata/project_settings.config` (impressora A1, bico 0,4, PLA). Depende do arquivo modelo do Eduardo.
-2. Veredito único das checagens ("pode imprimir", "falhou", "não checado"), com furo ou folga menor que 0,4 mm e ponte longa.
-3. Botão "Abrir no Bambu Studio/Connect": baixa o arquivo e abre o app no computador.
-4. Prompt com dimensões como parâmetros de módulo e conferência de bbox e número de peças antes da imagem.
+**Prioridades que saem daqui (situação em 01/12/2026):**
+1. ~~Ligar o 3MF "A1 PLA 0.4"~~: **dispensado** pelo Eduardo em 30/11 (o 3MF comum abriu e imprimiu bem no Bambu Studio).
+2. Veredito único das checagens: **feito** (branch `feat/3d-veredito`, abaixo).
+3. Botão "Abrir no Bambu Studio": **feito** como download do 3MF com uma linha de instrução. Não abre o app sozinho: o `bambu-connect://` só serve para G-code já fatiado.
+4. Prompt com medidas como parâmetros de módulo e conferência de caixa e corpos: **feito** (abaixo).
 5. BOSL2/MCAD no worker (precisa de aprovação: dependência nova).
 6. 3D-3 com ponte local (precisa de aprovação e de hardware em casa).
+
+## Veredito e gerador melhor (01/12/2026, Claude Code, branch `feat/3d-veredito`)
+Sem custo novo, sem dependência nova, sem migração.
+
+**Veredito único (`src/lib/3d/veredito.ts`).** A partir das checagens, um resultado só: **Pode imprimir**, **Atenção** ou **Não checado**, com motivos em frases curtas. Regras: sem relatório, com a peça montando, com render que falhou ou com controles mexidos depois da conferência = "Não checado"; qualquer erro ou aviso = "Atenção" (erros primeiro, e cita o que não deu para checar); qualquer checagem com status `nao_checado` = "Não checado" (nunca vira aprovado); só tudo `ok` = "Pode imprimir", lembrando que paredes, furos e pontes são estimativas e o Bambu Studio dá a palavra final. Aparece no painel "Baixar", junto dos botões, com botão **Ouvir** (voz do aparelho, respeita a voz desligada em Ajustes). Pela conversa: "posso imprimir o suporte?" usa a ação `peca3d_abrir` (só o texto do prompt mudou em `acoes.ts`); quando o Studio abre uma peça pela conversa (ou cria/ajusta pela conversa), ele **escreve e fala** o veredito uma vez, depois da conferência e da correção automática.
+
+**Checagens novas (`checks.ts`).**
+- **Furos e vãos de 0,4 mm ou mais** (`folga`, estimativa): raios saem de paredes quase verticais; se a primeira face achada está de frente (até ~18°), a distância é a largura do furo, rasgo ou folga. Abaixo de 0,4 mm = aviso. Vão só em Z não conta (é feito pela altura de camada); o fundo de um "V" não conta. Metade das amostras vai nos menores triângulos (furos pequenos). Parâmetro `furo`/`diametro`/`rasgo`/`fenda`/`ranhura`/`vao` abaixo de 0,4 mm também avisa; `folga` de encaixe (0,2 mm) não. Malha aberta = "não checado".
+- **Pontes curtas** (`ponte`, estimativa conservadora): faces viradas para baixo (até ~10° da horizontal) acima da mesa, agrupadas por vizinhança; vão estimado por baixo = 2 × área ÷ perímetro (num retângulo a × b dá entre a/2 e a). Aviso a partir de 15 mm (`PONTE_MAX_MM`). Só aparece ponte longa de verdade; teto curto fica de fora.
+- Parede que não dá para estimar passou de "aviso" para "não checado" (antes disparava correção à toa).
+
+**Gerador (`scad.ts`, inspirado no método do text-to-cad, sem código dele).** A 1ª linha do código passa a ser `// medidas: X x Y x Z mm; corpos: N`; toda medida vem de parâmetro com nome, passada aos módulos como argumento; conferir a caixa e os corpos contra o pedido antes de responder; folga de encaixe entre peças separadas 0,2–0,3 mm (parâmetro `folga = 0.25`), peças móveis impressas juntas ≥ 0,4 mm, furo/rasgo ≥ 0,4 mm, parafuso = diâmetro + 0,4 mm, teto no ar > 15 mm vira chanfro ou arco. Regras: 3 312 caracteres (≈ +250 tokens de entrada por chamada, menos de US$ 0,0001).
+
+**Conferência contra o pedido (`qualidade.ts`), dentro da correção automática que já existia (no máximo UMA por pedido, nenhuma chamada nova).** Logo que o worker devolve a malha, antes de a peça ser usada (e antes de qualquer imagem ir à IA num ajuste), o Studio compara: o triplo "A × B × C mm" do pedido (qualquer ordem de eixos, peça inteira ou um corpo), "N mm de largura/altura/…" dito antes de citar uma parte (aba, furo, tampa…), corpos esperados (tampa = 2, "duas peças" = 2) e, na peça nova, o cabeçalho declarado (tolerância maior, 15 %, porque é a conta de cabeça do modelo). Furo/vão estreito também entra na correção; ponte não (é escolha de projeto).
+
+**Teste real (01/12/2026, Haiku 5.5 pelo AI Gateway, 6 chamadas, ≈ US$ 0,0034 no total), mesmos 3 pedidos com as regras antigas e as novas, render no OpenSCAD WASM em Node:**
+
+| Pedido | Antes | Depois |
+|---|---|---|
+| Caixa com tampa de encaixe, 80 × 50 × 30 mm | errou: peça chata, 164,9 × 45,8 × 2 mm (só placas) | **acertou**: corpo 80 × 50 × 30 + tampa, 2 corpos, cabeçalho certo |
+| Suporte de celular, 70 mm de largura, 15° | largura certa; controle "profundidade" 80 não bate (145,6) | largura certa; controle 90 não bate (105,9); conferência pegaria e pediria a correção |
+| Porta-lápis cilíndrico, 90 mm de altura, 3 furos | altura certa, Pode imprimir | altura certa, Pode imprimir (o cabeçalho dizia 90 de diâmetro para 80: daí a tolerância de 15 % no cabeçalho) |
+
+Medidas acertadas: antes 2 de 3, depois 3 de 3 nas medidas pedidas (o suporte errou só um controle interno nos dois casos). A correção automática não foi rodada no teste (economia); a lógica dela está nos testes de unidade.
+
+**Abrir no Bambu Studio.** O botão baixa o 3MF e mostra: "Baixei o 3MF. No computador, abra o arquivo com o Bambu Studio (dois cliques ou arraste para a janela) e escolha A1, bico 0,4 e PLA." Não prometemos abrir o app.
+
+**Testes.** `veredito.test.ts` (novo), casos novos em `checks.test.ts` (furo/vão, Z não conta, malha aberta, furo declarado, ponte, parede não checada), `qualidade.test.ts` (medidas do pedido, conferência, cabeçalho) e `scad.test.ts`; e2e com login (`e2e/auth.e2e.cjs`, "Abrir uma peça salva") ganhou a espera por "Pode imprimir" e o botão "Abrir no Bambu Studio" (roda no workflow `e2e-auth.yml`; não rodado aqui).

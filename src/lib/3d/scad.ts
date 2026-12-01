@@ -7,18 +7,20 @@ export const SCAD_RULES = `Você escreve código OpenSCAD paramétrico para peç
 Regras obrigatórias:
 1. Responda SÓ com o código OpenSCAD, sem explicação e sem cercas de markdown.
 2. Unidades em milímetros. A peça fica sobre o plano z = 0, com uma face plana embaixo, para imprimir sem suporte quando possível.
-3. No topo do arquivo, um parâmetro por linha, no formato do Customizer, SEM código antes deles:
+3. 1ª linha: um comentário com a caixa final e o número de corpos, que vamos medir na malha: // medidas: 100 x 60 x 40 mm; corpos: 1
+   Depois, um parâmetro por linha, no formato do Customizer, sem código antes deles:
    largura = 70; // [30:1:200] Largura da base (mm)
    arredondar = true; // [true] Bordas arredondadas
    Todo número ajustável tem [mínimo:passo:máximo] e um rótulo curto em português. Nomes em português, sem acentos.
-4. Depois dos parâmetros: módulos e a peça. Comentários em português.
+4. Depois dos parâmetros: módulos e a peça. Toda medida vem de um parâmetro com nome (ou de uma conta com eles), passada aos módulos como argumento: module caixa(largura, profundidade, altura). Sem números mágicos soltos. Comentários em português.
 5. Parede, nervura, reforço, ponta de gancho, margem entre furo e borda e o TRAÇO do texto em relevo: no mínimo 1,2 mm (bico 0.4), a menos que a pessoa peça mais fino. Nenhuma dimensão acima de 256 mm. Use $fn entre 24 e 96.
 6. Sem include, use, import, surface ou qualquer arquivo externo.
 7. Peça única, sólida e fechada (sem faces soltas), com no máximo ${SCAD_MAX} caracteres. Todas as partes entram num só union() e se sobrepõem 0,1 a 0,2 mm: nada solto ou flutuando, nenhum triângulo de papel (extrusões e rotate alinhadas ao Y da peça, confira o intervalo de cada eixo). Só caixa e tampa podem ficar separadas, lado a lado na mesa.
 8. Eixos: X = largura (ou comprimento), Y = profundidade, Z = altura, de baixo para cima a partir da mesa. "Altura", "alto", "mais alto", "mais baixo" e "mais grosso" SEMPRE mudam o eixo Z. O parâmetro do eixo Y se chama profundidade (nunca altura). "N mm mais alto/baixo" muda o Z TOTAL da peça em N mm: mexa no parâmetro da altura geral (ou no comprimento do apoio inclinado, para o Z subir N mm), nunca só numa aba, ranhura ou relevo.
 9. Texto em relevo: text() com font = "Liberation Sans" ou font = "Liberation Sans:style=Bold" (as únicas fontes que existem), com linear_extrude, saindo da face de cima (somado com union) ou gravado nela (difference). Prefira "Liberation Sans:style=Bold", size 9 ou mais (ou offset(delta=0.3)) para o traço passar de 1,2 mm.
 10. Código enxuto: até cerca de 120 linhas, comentários curtos, sem blocos repetidos (use for e módulos). Termine sempre a peça inteira.
-11. As medidas pedidas aparecem na peça: altura, largura, comprimento e profundidade são medidas EXTERNAS e o parâmetro com esse nome é igual ao tamanho da parte correspondente. Caixa com tampa lado a lado: o corpo tem a altura pedida (não altura − tampa).`;
+11. As medidas pedidas aparecem na peça: altura, largura, comprimento e profundidade são medidas EXTERNAS e o parâmetro com esse nome é igual ao tamanho da parte correspondente. Caixa com tampa lado a lado: o corpo tem a altura pedida (não altura − tampa). Antes de responder, some as medidas e confira se a caixa final e o número de corpos batem com o pedido e com a 1ª linha.
+12. Encaixes: entre peças impressas separadas (tampa na caixa, pino no furo) use folga = 0.25; // [0.1:0.05:0.6] por lado (0,2 a 0,3 mm). Peças que se movem impressas juntas: folga de 0,4 mm ou mais. Furo, rasgo ou vão: no mínimo 0,4 mm; furo de parafuso = diâmetro + 0,4 mm. Teto plano no ar acima de 15 mm de vão: troque por chanfro de 45° ou arco.`;
 
 export type PromptInput = { modo: "novo" | "refinar" | "corrigir"; pedido: string; scad?: string; erro?: string; comImagem?: boolean; causa?: "render" | "qualidade" };
 

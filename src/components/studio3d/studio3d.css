@@ -75,3 +75,15 @@
 .s3d-versoes li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--s-2); padding: var(--s-2) var(--s-3); min-height: var(--touch); border: 1px solid var(--line); border-radius: var(--r-md); }
 .s3d-versoes li.on { border-color: var(--sig); }
 .s3d-vped { flex: 1 1 100%; color: var(--ink-2); font-size: var(--fs-sm); overflow-wrap: anywhere; }
+
+/* Veredito único de imprimibilidade, junto dos botões de baixar. */
+.s3d-check.nao_checado .s3d-ci { color: var(--ink-3); }
+.s3d-vered { display: flex; gap: var(--s-3); align-items: flex-start; margin-bottom: var(--s-3); padding: var(--s-3); border-radius: var(--r-md); border: 1px solid var(--line); }
+.s3d-vered > div { flex: 1; min-width: 0; }
+.s3d-vered ul { margin: 2px 0 0; padding-left: 1.1em; color: var(--ink-2); font-size: var(--fs-sm); }
+.s3d-vered .btn { flex: none; min-height: var(--touch); }
+.s3d-vered.pode { border-color: color-mix(in srgb, var(--ok) 55%, transparent); }
+.s3d-vered.pode .s3d-ci { color: var(--ok); }
+.s3d-vered.atencao { border-color: color-mix(in srgb, var(--hot) 55%, transparent); }
+.s3d-vered.atencao .s3d-ci { color: var(--hot); }
+.s3d-vered.nao_checado .s3d-ci { color: var(--ink-3); }

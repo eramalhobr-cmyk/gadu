@@ -1,13 +1,16 @@
-import { A1_VOLUME_MM, PAREDE_MIN_MM } from "./limits.ts";
+import { A1_VOLUME_MM, PAREDE_MIN_MM, PONTE_MAX_MM, VAO_MIN_MM } from "./limits.ts";
 import { boundingBox, triangleCount, type Mesh } from "./mesh.ts";
 import type { Param, ParamValues } from "./params.ts";
 
 // Verificações de imprimibilidade para a Bambu Lab A1. Funções puras, sem DOM, testadas em unidade.
 // Tamanho, malha fechada e base plana são medidas exatas da malha. A parede mínima é uma ESTIMATIVA
 // (raios amostrados dentro da peça), e o balanço é só um aviso: nenhum dos dois substitui o fatiador.
+// Vão estreito (furo ou folga < 0,4 mm) e ponte longa também são estimativas; quando não dá para medir com
+// confiança, o status é "nao_checado" (nunca "ok"): o veredito não trata o que não foi conferido como aprovado.
 
-export type Status = "ok" | "aviso" | "erro";
-export type Check = { id: "tamanho" | "malha" | "partes" | "medidas" | "base" | "parede" | "balanco"; titulo: string; status: Status; mensagem: string; sugestao?: string; estimativa?: boolean };
+export type Status = "ok" | "aviso" | "erro" | "nao_checado";
+export type CheckId = "tamanho" | "malha" | "partes" | "medidas" | "base" | "parede" | "folga" | "ponte" | "balanco";
+export type Check = { id: CheckId; titulo: string; status: Status; mensagem: string; sugestao?: string; estimativa?: boolean };
 export type Report = { checks: Check[]; ok: boolean; avisos: number; erros: number };
 
 const f1 = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 1, minimumFractionDigits: 0 });
@@ -213,16 +216,32 @@ function rayHit(o: [number, number, number], d: [number, number, number], t: Tri
  * até a primeira face do outro lado é a espessura local. Pega o menor valor. Não vê paredes finas entre as amostras.
  * `maxSamples` limita o custo em malhas grandes. Devolve null se não houver como medir.
  */
-export function estimateMinWall(mesh: Mesh, maxSamples = 400): number | null {
+function buildTris(mesh: Mesh): Tri[] {
   const n = triangleCount(mesh);
-  if (n === 0) return null;
   const p = mesh.positions;
   const tris: Tri[] = new Array(n);
   for (let t = 0; t < n; t++) {
     const b = t * 9;
     tris[t] = { ax: p[b], ay: p[b + 1], az: p[b + 2], e1x: p[b + 3] - p[b], e1y: p[b + 4] - p[b + 1], e1z: p[b + 5] - p[b + 2], e2x: p[b + 6] - p[b], e2y: p[b + 7] - p[b + 1], e2z: p[b + 8] - p[b + 2] };
   }
-  const budget = Math.max(40, Math.min(maxSamples, Math.floor(8_000_000 / n)));
+  return tris;
+}
+
+/** Normal unitária do triângulo (para fora, pela ordem dos vértices) ou null se degenerado. */
+function unitNormal(a: Tri): [number, number, number] | null {
+  const nx = a.e1y * a.e2z - a.e1z * a.e2y, ny = a.e1z * a.e2x - a.e1x * a.e2z, nz = a.e1x * a.e2y - a.e1y * a.e2x;
+  const len = Math.hypot(nx, ny, nz);
+  return len < 1e-9 ? null : [nx / len, ny / len, nz / len];
+}
+
+/** Amostras por malha: até `maxSamples`, menos em malhas grandes (cada amostra testa todos os triângulos). */
+const rayBudget = (n: number, maxSamples: number) => Math.max(40, Math.min(maxSamples, Math.floor(8_000_000 / n)));
+
+export function estimateMinWall(mesh: Mesh, maxSamples = 400): number | null {
+  const n = triangleCount(mesh);
+  if (n === 0) return null;
+  const tris = buildTris(mesh);
+  const budget = rayBudget(n, maxSamples);
   const stride = Math.max(1, Math.floor(n / budget));
   let min = Infinity;
   for (let t = 0; t < n; t += stride) {
@@ -260,9 +279,157 @@ export function checkWall(mesh: Mesh, params: Param[] = [], values: ParamValues 
   const est = estimateMinWall(mesh);
   const sug = "Aumente a espessura da parede para pelo menos 1,2 mm (3 linhas do bico de 0,4 mm).";
   if (decl.length) return { id: "parede", titulo, status: "aviso", estimativa: true, mensagem: `Parede fina demais: ${decl.join("; ")}.`, sugestao: sug };
-  if (est === null) return { id: "parede", titulo, status: "aviso", estimativa: true, mensagem: "Não consegui estimar a espessura das paredes.", sugestao: "Confira no Bambu Studio." };
+  if (est === null) return { id: "parede", titulo, status: "nao_checado", estimativa: true, mensagem: "Não consegui estimar a espessura das paredes.", sugestao: "Confira no Bambu Studio." };
   if (est < PAREDE_MIN_MM) return { id: "parede", titulo, status: "aviso", estimativa: true, mensagem: `Estimativa: há parede de cerca de ${f1(est)} mm, abaixo de ${f1(PAREDE_MIN_MM)} mm.`, sugestao: sug };
   return { id: "parede", titulo, status: "ok", estimativa: true, mensagem: `Estimativa: a parte mais fina mede cerca de ${f1(est)} mm. É uma estimativa por amostragem; o Bambu Studio mostra o resultado final.` };
+}
+
+// --- Vão estreito: furo, rasgo ou folga menor que 0,4 mm (estimativa) ---
+/** Só paredes quase verticais: a folga em Z é feita pela altura de camada (0,2 mm), não pela largura da linha. */
+const LATERAL_NZ = 0.3;
+/** As duas faces do vão precisam ficar quase de frente uma para a outra (até ~18°): o fundo de um "V" não conta. */
+const FRENTE_A_FRENTE = -0.95;
+
+/**
+ * Menor vão lateral ESTIMADO: de pontos em paredes quase verticais, um raio sai da peça (a favor da normal) e, se a
+ * primeira face que ele acha está de frente para a de saída, a distância é a largura de um furo, rasgo ou folga.
+ * Metade das amostras vai nos menores triângulos (furos pequenos têm triângulos pequenos), o resto é espalhado.
+ * Devolve null se não achou nenhum vão (nenhuma face de frente no caminho).
+ */
+export function estimateMinGap(mesh: Mesh, maxSamples = 400): number | null {
+  const n = triangleCount(mesh);
+  if (n === 0) return null;
+  const tris = buildTris(mesh);
+  const normais = tris.map(unitNormal);
+  const laterais: number[] = [];
+  for (let t = 0; t < n; t++) { const nn = normais[t]; if (nn && Math.abs(nn[2]) < LATERAL_NZ) laterais.push(t); }
+  if (!laterais.length) return null;
+  const budget = rayBudget(n, maxSamples);
+  const area = (t: number) => { const a = tris[t]; return Math.hypot(a.e1y * a.e2z - a.e1z * a.e2y, a.e1z * a.e2x - a.e1x * a.e2z, a.e1x * a.e2y - a.e1y * a.e2x); };
+  const amostra = new Set<number>();
+  if (laterais.length <= budget) laterais.forEach((t) => amostra.add(t));
+  else {
+    [...laterais].sort((a, b) => area(a) - area(b)).slice(0, Math.floor(budget / 2)).forEach((t) => amostra.add(t));
+    const stride = Math.max(1, Math.floor(laterais.length / Math.ceil(budget / 2)));
+    for (let i = 0; i < laterais.length; i += stride) amostra.add(laterais[i]);
+  }
+  let min = Infinity;
+  for (const t of amostra) {
+    const a = tris[t], d = normais[t]!;
+    const o: [number, number, number] = [a.ax + (a.e1x + a.e2x) / 3 + d[0] * 1e-3, a.ay + (a.e1y + a.e2y) / 3 + d[1] * 1e-3, a.az + (a.e1z + a.e2z) / 3 + d[2] * 1e-3];
+    let best = Infinity, alvo = -1;
+    for (let k = 0; k < n; k++) { if (k === t) continue; const h = rayHit(o, d, tris[k]); if (h !== null && h < best) { best = h; alvo = k; } }
+    if (alvo < 0) continue;
+    const m = normais[alvo];
+    if (!m || Math.abs(m[2]) >= LATERAL_NZ || d[0] * m[0] + d[1] * m[1] + d[2] * m[2] > FRENTE_A_FRENTE) continue;
+    if (best + 1e-3 < min) min = best + 1e-3;
+  }
+  return Number.isFinite(min) ? min : null;
+}
+
+const FURO_NAME = /^(furo|diametro|diam|rasgo|fenda|ranhura|vao)(_|$)/i;
+
+/** Parâmetros de furo/rasgo declarados abaixo de 0,4 mm (a folga de encaixe entre peças separadas não entra: 0,2 mm é normal). */
+export function declaredGapIssues(params: Param[], values: ParamValues): string[] {
+  const out: string[] = [];
+  for (const p of params) {
+    if (p.kind !== "number" || !FURO_NAME.test(p.name)) continue;
+    const v = typeof values[p.name] === "number" ? (values[p.name] as number) : p.value;
+    if (v > 0 && v < VAO_MIN_MM) out.push(`${p.label || p.name} está em ${f1(v)} mm`);
+  }
+  return out;
+}
+
+/** `fechada`: a malha passou na checagem de malha fechada. Sem isso os raios não são confiáveis: "não checado". */
+export function checkFolga(mesh: Mesh, params: Param[] = [], values: ParamValues = {}, fechada = true): Check {
+  const titulo = "Furos e vãos de 0,4 mm ou mais";
+  const sug = "Deixe furo, rasgo e vão com pelo menos 0,4 mm (o bico é de 0,4 mm); peças que se movem impressas juntas precisam de 0,4 mm de folga. Folga de encaixe entre peças impressas separadas (tampa, pino) fica em 0,2 a 0,3 mm.";
+  const decl = declaredGapIssues(params, values);
+  if (decl.length) return { id: "folga", titulo, status: "aviso", estimativa: true, mensagem: `Furo ou vão estreito demais: ${decl.join("; ")}.`, sugestao: sug };
+  if (!fechada) return { id: "folga", titulo, status: "nao_checado", estimativa: true, mensagem: "Com a malha aberta não dá para medir os vãos.", sugestao: "Corrija a malha primeiro." };
+  const gap = estimateMinGap(mesh);
+  if (gap !== null && gap < VAO_MIN_MM) return { id: "folga", titulo, status: "aviso", estimativa: true, mensagem: `Estimativa: há furo, rasgo ou vão de cerca de ${f1(gap)} mm. O bico de 0,4 mm fecha esse espaço.`, sugestao: sug };
+  return { id: "folga", titulo, status: "ok", estimativa: true, mensagem: gap === null ? "Estimativa: não achei furo nem vão estreito." : `Estimativa: o vão mais estreito mede cerca de ${f1(gap)} mm.` };
+}
+
+// --- Ponte longa: teto plano no ar (estimativa conservadora) ---
+/** Face virada para baixo e quase horizontal (até ~10°): o fatiador faz ponte sobre o vazio. */
+const TETO_NZ = -0.985;
+
+export type Ponte = { z: number; area: number; vao: number };
+
+/**
+ * Tetos planos no ar: faces viradas para baixo, acima da mesa, agrupadas por altura e por vizinhança.
+ * O vão de cada teto é ESTIMADO por baixo: 2 × área ÷ perímetro (num retângulo a × b dá entre a/2 e a, num anel
+ * dá a largura do anel). Assim só aparece ponte que é longa de verdade; teto curto ou em balanço fica de fora.
+ */
+export function pontes(mesh: Mesh): Ponte[] {
+  const box = boundingBox(mesh);
+  if (!box) return [];
+  const p = mesh.positions, zmin = box.min[2];
+  const ids = new Map<string, number>();
+  const id = (i: number) => {
+    const k = `${Math.round(p[i] * SNAP)},${Math.round(p[i + 1] * SNAP)},${Math.round(p[i + 2] * SNAP)}`;
+    let v = ids.get(k);
+    if (v === undefined) { v = ids.size; ids.set(k, v); }
+    return v;
+  };
+  const tetos: { t: number; v: [number, number, number]; area: number; z: number }[] = [];
+  for (let t = 0; t < triangleCount(mesh); t++) {
+    const b = t * 9;
+    const ux = p[b + 3] - p[b], uy = p[b + 4] - p[b + 1], uz = p[b + 5] - p[b + 2];
+    const vx = p[b + 6] - p[b], vy = p[b + 7] - p[b + 1], vz = p[b + 8] - p[b + 2];
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const len = Math.hypot(nx, ny, nz);
+    if (len < 1e-9 || nz / len > TETO_NZ) continue;
+    const z = (p[b + 2] + p[b + 5] + p[b + 8]) / 3;
+    if (z <= zmin + 0.3) continue; // apoiada na mesa (ou na primeira camada)
+    tetos.push({ t, v: [id(b), id(b + 3), id(b + 6)], area: len / 2, z });
+  }
+  if (!tetos.length) return [];
+  // agrupa por vizinhança (vértice em comum)
+  const pai = tetos.map((_, i) => i);
+  const raiz = (x: number): number => { while (pai[x] !== x) { pai[x] = pai[pai[x]]; x = pai[x]; } return x; };
+  const porVertice = new Map<number, number>();
+  tetos.forEach((q, i) => {
+    for (const v of q.v) {
+      const j = porVertice.get(v);
+      if (j === undefined) porVertice.set(v, i);
+      else pai[raiz(i)] = raiz(j);
+    }
+  });
+  const grupos = new Map<number, number[]>();
+  tetos.forEach((_, i) => { const r = raiz(i); const g = grupos.get(r) ?? []; g.push(i); grupos.set(r, g); });
+  const out: Ponte[] = [];
+  for (const g of grupos.values()) {
+    // perímetro = arestas que aparecem uma vez só dentro do grupo
+    const arestas = new Map<string, { n: number; len: number }>();
+    let area = 0;
+    for (const i of g) {
+      const q = tetos[i];
+      area += q.area;
+      const b = q.t * 9;
+      for (const [a, c] of [[0, 1], [1, 2], [2, 0]] as const) {
+        const lo = Math.min(q.v[a], q.v[c]), hi = Math.max(q.v[a], q.v[c]);
+        const k = `${lo}_${hi}`;
+        const e = arestas.get(k);
+        if (e) e.n++;
+        else arestas.set(k, { n: 1, len: Math.hypot(p[b + a * 3] - p[b + c * 3], p[b + a * 3 + 1] - p[b + c * 3 + 1], p[b + a * 3 + 2] - p[b + c * 3 + 2]) });
+      }
+    }
+    let perimetro = 0;
+    for (const e of arestas.values()) if (e.n === 1) perimetro += e.len;
+    if (perimetro > 0) out.push({ z: tetos[g[0]].z - zmin, area, vao: (2 * area) / perimetro });
+  }
+  return out.sort((a, b) => b.vao - a.vao);
+}
+
+export function checkPonte(mesh: Mesh): Check {
+  const titulo = "Pontes curtas";
+  if (!boundingBox(mesh)) return { id: "ponte", titulo, status: "nao_checado", mensagem: "Sem peça para conferir." };
+  const maior = pontes(mesh)[0];
+  if (maior && maior.vao >= PONTE_MAX_MM) return { id: "ponte", titulo, status: "aviso", estimativa: true, mensagem: `Estimativa: há um teto plano no ar, a ${f1(maior.z)} mm da mesa, com vão de pelo menos ${f1(maior.vao)} mm. Ponte acima de ${PONTE_MAX_MM} mm pode ceder.`, sugestao: "Troque o teto reto por chanfro de 45° ou arco, divida a peça, gire-a no fatiador ou ligue o suporte." };
+  return { id: "ponte", titulo, status: "ok", estimativa: true, mensagem: maior ? `Estimativa: a maior ponte tem vão de cerca de ${f1(maior.vao)} mm.` : "Não há teto plano no ar." };
 }
 
 // --- Balanço (aviso) ---
@@ -298,7 +465,8 @@ export function checkOverhang(mesh: Mesh): Check {
 }
 
 export function analyze(mesh: Mesh, params: Param[] = [], values: ParamValues = {}): Report {
-  const checks = [checkSize(mesh), checkManifold(mesh), checkPartes(mesh), checkMedidas(mesh, params, values), checkBase(mesh), checkWall(mesh, params, values), checkOverhang(mesh)];
+  const malha = checkManifold(mesh);
+  const checks = [checkSize(mesh), malha, checkPartes(mesh), checkMedidas(mesh, params, values), checkBase(mesh), checkWall(mesh, params, values), checkFolga(mesh, params, values, malha.status === "ok"), checkPonte(mesh), checkOverhang(mesh)];
   const erros = checks.filter((c) => c.status === "erro").length;
   const avisos = checks.filter((c) => c.status === "aviso").length;
   return { checks, ok: erros === 0, avisos, erros };
