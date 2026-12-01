@@ -6,7 +6,8 @@
 //  - nada é inventado: sem registro, "sem registros".
 import { hojeSP, isoDia } from "../finance/datas.ts";
 import { dataBR, metasAtencao, progressoTexto, ritmoTexto } from "../goals/calc.ts";
-import { loadAgenda, loadMetas, loadProjetos } from "../goals/load.ts";
+import { loadAgenda, loadDadosMetas, loadProjetos } from "../goals/load.ts";
+import { recomendar } from "../goals/recomendacoes.ts";
 import { CATEGORIA_LABEL, type MetaView } from "../goals/types.ts";
 import { personalUserId, resolveScopes } from "./scopes.ts";
 import { hidden } from "./privacy.ts";
@@ -25,7 +26,8 @@ const sem = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, 
 export async function collectGoals(input: { userId: string; db: SessionDb; blocked: string[]; intent: GoalsIntent; now?: Date }): Promise<GoalsResult> {
   const userId = personalUserId(resolveScopes({ userId: input.userId }));
   const hojeIso = isoDia(hojeSP((input.now ?? new Date()).getTime()));
-  const todas = await loadMetas(input.db, userId, hojeIso); // erro de leitura lança: o chamador trata como indisponível
+  const dados = await loadDadosMetas(input.db, userId, hojeIso); // erro de leitura lança: o chamador trata como indisponível
+  const todas = dados.map((d) => d.meta);
   const { blocked, intent } = input;
   // Projetos ligados às metas (só da pessoa). Se essa leitura falhar, as metas seguem sem a informação (nunca inventa vínculo).
   const projetos = await loadProjetos(input.db, userId).catch(() => []);
@@ -74,6 +76,12 @@ export async function collectGoals(input: { userId: string; db: SessionDb; block
       oculto ? undefined : { id: g.id, titulo: g.titulo, medicao: g.medicao, unidade: g.unidade, agregacao: g.agregacao });
   };
 
+  // "O que fazer agora": recomendações só dos dados reais (registros, marcos, tarefas, prazo), com números e datas de origem. Só leitura.
+  const recomendacoes = (): F[] => recomendar(dados, hojeIso).map((r) => {
+    const oculto = hidden(r.titulo, blocked) || hidden(r.texto, blocked);
+    return fact("O que fazer agora", oculto ? OMITTED : `${r.titulo.slice(0, 120)}: ${r.texto} (base: ${r.fonte}; ação sugerida na tela Metas: ${r.acao.rotulo.toLowerCase()})`, r.goalId, oculto);
+  });
+
   const out: F[] = [];
   if (!todas.length) {
     out.push(fact("Sem metas", `a pessoa ainda não criou nenhuma meta. Diga isso e sugira criar na tela Metas.`, "vazio"));
@@ -89,7 +97,9 @@ export async function collectGoals(input: { userId: string; db: SessionDb; block
     // resumo e atualizar: atenção primeiro, depois as demais ativas; pausadas e concluídas só no resumo.
     const atencao = metasAtencao(ativas, 7, 5);
     const resto = ativas.filter((m) => !atencao.includes(m));
-    out.push(resumo, ...[...atencao, ...resto].map((m) => linha(m, false)));
+    const recs = intent.kind === "atualizar" ? [] : recomendacoes();
+    if (intent.kind === "priorizar" && !recs.length) out.push(fact("O que fazer agora", "nenhuma meta pede ação agora (nada atrasado, vencido, parado há 14 dias ou mais, nem com prazo nos próximos 7 dias). Diga isso.", "recomendacoes"));
+    out.push(resumo, ...recs, ...[...atencao, ...resto].map((m) => linha(m, false)));
     if (intent.kind === "resumo") for (const m of todas.filter((x) => x.goal.status === "pausada").slice(0, 3)) out.push(linha(m, false));
   }
 
@@ -115,6 +125,8 @@ const RULES = [
   "- Use SÓ os itens acima. Não invente metas, valores, registros nem progresso. Sem registro, diga que não há registros.",
   "- Cite a etiqueta entre colchetes ao mencionar uma meta, por exemplo [M1], e a data do último registro quando falar de progresso.",
   "- O que for ritmo necessário até o prazo é projeção, não medição: deixe isso claro.",
+  "- \"O que fazer agora\" são as recomendações já calculadas dos dados: para \"o que devo priorizar\", comece por elas, na ordem, com os números e a base. Não crie outras prioridades.",
+  "- Você só lê: não diga que registrou, concluiu ou adiou nada. A pessoa age pelos botões da tela Metas ou pedindo a atualização.",
   "- Se algo estiver omitido por privacidade, diga que está omitido e não tente adivinhar.",
   "- Tom de apoio, sem culpa. Metas de saúde não viram conselho médico. Responda curto, com os números.",
 ];

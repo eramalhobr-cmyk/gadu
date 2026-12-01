@@ -10,6 +10,7 @@ import {
   type Categoria, type Marco, type Medicao, type MetaView, type Registro, type Status, type TarefaVinculada,
 } from "@/lib/goals/types";
 import { ConfirmCard } from "./ConfirmCard";
+import { MetasRecomendacoes } from "./MetasRecomendacoes";
 import { Kpi, KpiRow, PainelHead, Ring } from "./charts";
 import { falaMetas } from "@/lib/painel-fala";
 import { BackButton, EmptyState, Field, ModuleScreen, PageHeader, Panel, PrimaryAction } from "./kit";
@@ -62,6 +63,7 @@ export function MetasPage(props: { onAsk: (q: string) => void; onOpenTasks: () =
       action={<PrimaryAction onClick={() => setCriando(true)}>Nova meta</PrimaryAction>}
       summary={metas && metas.length > 0 && aba !== "arquivada" ? <MetasPainel metas={todas} resumo={resumo} onOpen={setAberta} /> : undefined}>
         {toast && <p className={`fin-toast ${toast.err ? "err" : ""}`} role="status">{toast.text}</p>}
+        {aba === "ativa" && metas && metas.length > 0 && <MetasRecomendacoes versao={metas} onOpen={setAberta} onChanged={load} say={say} />}
         {criando && (
           <Panel title="Nova meta" icon="target">
             <MetaForm onClose={() => setCriando(false)} onSaved={async (id) => { setCriando(false); say("Meta criada."); await load(); setAberta(id); }} say={say} />

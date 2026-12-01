@@ -96,8 +96,9 @@ function detectFinanceBase(t: string): FinanceIntent | null {
 }
 
 // ---- Metas: intenções simples, sem IA ----
-export type GoalsKind = "resumo" | "meta" | "atualizar";
-/** `meta`: pergunta sobre uma meta pelo nome (`termo`). `atualizar`: a pessoa informa progresso ou quer concluir (vira PROPOSTA, nunca grava). */
+export type GoalsKind = "resumo" | "meta" | "atualizar" | "priorizar";
+/** `meta`: pergunta sobre uma meta pelo nome (`termo`). `atualizar`: a pessoa informa progresso ou quer concluir (vira PROPOSTA, nunca grava).
+ *  `priorizar`: "o que devo priorizar?", "qual meta priorizar": recomendações "O que fazer agora" (só leitura). */
 export type GoalsIntent = { kind: GoalsKind; termo?: string };
 
 const META_ATUALIZAR: RegExp[] = [
@@ -112,6 +113,14 @@ const META_RESUMO: RegExp[] = [
   /\bquais (sao )?(as )?(minhas )?metas\b/,
   /\bmetas (atrasadas|em atraso|ativas|abertas|em andamento|do ano|do mes)\b/,
 ];
+const META_PRIORIZAR: RegExp[] = [
+  /\bo que (eu )?(devo|preciso|tenho que|tenho de|deveria) priorizar$/,
+  /\b(qual|quais) (meta|metas) (devo |preciso )?(priorizar|focar|atacar)\b/,
+  /\bpriorizar (nas |nas minhas |minhas |as |as minhas )?metas\b/,
+  /\bo que (eu )?(devo|preciso|posso) fazer (agora )?(nas|com as|pelas|para as|pras) (minhas )?metas\b/,
+  /\b(recomenda|recomendacao|recomendacoes|sugestao|sugestoes|dica|dicas)\b.*\bmetas?\b/,
+  /\bonde (devo |preciso )?focar\b.*\bmetas?\b/,
+];
 const META_TERMO = /\bmeta (?:de|do|da|dos|das|para|pra)\s+(.+)$/;
 const META_TERMO_FIM = /\b(como|qual|quanto|quantos|quantas|falta|faltam|e|mas|esta|ta|anda|vai|hoje|agora|este|esse|neste|nesse|ate|desde)\b.*$/;
 
@@ -125,6 +134,7 @@ export function detectGoalsIntent(message: string): GoalsIntent | null {
     const termo = m[1].replace(META_TERMO_FIM, "").trim().split(" ").filter(Boolean).slice(0, 3).join(" ").slice(0, 40);
     if (termo.length >= 3) return { kind: "meta", termo };
   }
+  if (META_PRIORIZAR.some((r) => r.test(t))) return { kind: "priorizar" };
   if (META_RESUMO.some((r) => r.test(t))) return { kind: "resumo" };
   return null;
 }
