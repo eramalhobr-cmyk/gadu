@@ -235,7 +235,7 @@ test("lançar pela conversa: a IA só PROPÕE; nada é gravado; a gravação é 
   assert.equal(completeCalls, 0);
   assert.equal(store.fin_gastos.length, 3, "nenhum gasto novo gravado pelo chat");
   assert.equal(log.writes.filter((w) => w.table.startsWith("fin_")).length, 0);
-  assert.deepEqual(finTablesRead(), [], "nem leu as tabelas de finanças");
+  assert.deepEqual(finTablesRead(), ["fin_regras"], "só leu as regras de classificação da pessoa (sessão), nenhuma outra tabela de finanças");
   // A pessoa toca em "Lançar": o app chama a rota com a sessão dela (user_id do corpo é ignorado).
   const item = prop!.items![0] as { valor: number; categoria: string; descricao: string; meio: string; data: string };
   const [ano, mes, dia] = item.data.split("-").map(Number);
@@ -567,4 +567,69 @@ test("conversa: lançar fixos um por um vira um cartão por conta; FINANCE_ENABL
   process.env.FINANCE_ENABLED = "0";
   const off = await chat("lança os fixos do mês que vem");
   assert.equal(off.find((e) => e.t === "acoes"), undefined);
+});
+
+// ---- Regras de classificação (fin_regras) --------------------------------------------------------------------------
+const regraRows = () => [
+  { id: "ra", user_id: A, termo: "uber", categoria: "Transporte", created_at: "" },
+  { id: "rb", user_id: B, termo: "uber", categoria: "Lazer", created_at: "" },
+  { id: "rb2", user_id: B, termo: "ifood", categoria: "SEGREDO-B cat", created_at: "" },
+];
+afterEach(() => { delete process.env.FINANCE_REGRAS_ENABLED; });
+
+test("regras: gasto pela conversa usa a regra DA PESSOA antes de 'a confirmar', mostra a regra e não grava nada", async () => {
+  store.fin_regras = regraRows();
+  modelText = `Preparei.\n<<<META>>>\n${JSON.stringify({ gastos: [{ valor: 30, categoria: "Outros", descricao: "Uber", meio: "pix", duvida: true }] })}`;
+  const g = (await chat("gastei 30 no uber no pix")).find((e) => e.t === "gastos")!;
+  assert.deepEqual(g.items, [{ valor: 30, categoria: "Transporte", descricao: "Uber", meio: "pix", data: isoDia(HOJE), regra: "Uber → Transporte" }], "regra de A (Transporte), nunca a de B (Lazer)");
+  assert.equal(log.writes.length, 0, "nada gravado antes de confirmar");
+  // A descrição do modelo sem o termo: com um gasto só, a frase dita também serve.
+  resetAll(); store.fin_regras = regraRows();
+  modelText = `Ok.\n<<<META>>>\n${JSON.stringify({ gastos: [{ valor: 30, categoria: "Outros", descricao: "corrida", meio: "pix", duvida: true }] })}`;
+  assert.equal((await chat("gastei 30 no uber")).find((e) => e.t === "gastos")!.items![0].categoria, "Transporte");
+  // Sessão de B: a regra de B.
+  resetAll(); store.fin_regras = regraRows(); sessionUser = B;
+  modelText = `Ok.\n<<<META>>>\n${JSON.stringify({ gastos: [{ valor: 30, categoria: "Outros", descricao: "Uber", meio: "pix" }] })}`;
+  assert.equal((await chat("gastei 30 no uber")).find((e) => e.t === "gastos")!.items![0].categoria, "Lazer");
+});
+
+test("regras: FINANCE_REGRAS_ENABLED=0 não lê fin_regras e o gasto fica como hoje (a confirmar)", async () => {
+  process.env.FINANCE_REGRAS_ENABLED = "0";
+  store.fin_regras = regraRows();
+  modelText = `Ok.\n<<<META>>>\n${JSON.stringify({ gastos: [{ valor: 30, categoria: "Outros", descricao: "Uber", meio: "pix", duvida: true }], acoes: [{ tipo: "regra_criar", termo: "ifood", categoria: "Restaurantes" }] })}`;
+  const ev = await chat("gastei 30 no uber");
+  const item = ev.find((e) => e.t === "gastos")!.items![0];
+  assert.equal(item.categoria, "Outros"); assert.equal(item.descricao, "Uber (a confirmar)"); assert.equal(item.regra, undefined);
+  assert.ok(!tablesRead.includes("fin_regras"), "nada lido de fin_regras");
+  assert.ok(!(ev.find((e) => e.t === "acoes")?.items ?? []).some((a) => a.kind === "regra"), "sem cartão de regra");
+});
+
+test("regras pela conversa: 'Uber é sempre transporte' vira cartão (sem o modelo propor); nada gravado; só regras de A", async () => {
+  store.fin_regras = regraRows().filter((r) => r.user_id === B);
+  modelText = "Combinado.";
+  const ev = await chat("Uber é sempre transporte");
+  assert.deepEqual(ev.find((e) => e.t === "acoes")?.items, [{ kind: "regra", termo: "uber", categoria: "Transporte", anterior: null, remover: false }], "a regra 'uber' de B não conta como existente para A");
+  assert.equal(log.writes.length, 0, "nada gravado antes de confirmar");
+  resetAll(); store.fin_regras = regraRows();
+  modelText = `Ok.\n<<<META>>>\n${JSON.stringify({ acoes: [{ tipo: "regra_remover", termo: "ifood" }] })}`;
+  const rem = await chat("esquece a regra do iFood");
+  assert.ok(!(rem.find((e) => e.t === "acoes")?.items ?? []).length, "a regra de iFood é de B: A não acha");
+  assert.ok(rem.some((e) => e.t === "notice" && /Não achei a regra/.test(e.text ?? "")));
+  assert.ok(!JSON.stringify(rem).includes("SEGREDO-B"));
+  resetAll(); store.fin_regras = regraRows();
+  modelText = "Ok.";
+  const del = await chat("esquece a regra do Uber");
+  assert.deepEqual(del.find((e) => e.t === "acoes")?.items, [{ kind: "regra", termo: "uber", categoria: "Transporte", anterior: "Transporte", remover: true }]);
+  assert.equal(log.writes.length, 0);
+});
+
+test("regras pela conversa: termo bloqueado não vira regra; FINANCE_ENABLED=0 desliga", async () => {
+  modelText = `Ok.\n<<<META>>>\n${JSON.stringify({ acoes: [{ tipo: "regra_criar", termo: "acme", categoria: "Trabalho" }] })}`;
+  const ev = await chat("tudo da Acme é trabalho");
+  assert.ok(!(ev.find((e) => e.t === "acoes")?.items ?? []).length);
+  assert.ok(ev.some((e) => e.t === "notice" && /bloqueado/.test(e.text ?? "")));
+  resetAll(); process.env.FINANCE_ENABLED = "0";
+  modelText = "Ok.";
+  const off = await chat("Uber é sempre transporte");
+  assert.ok(!off.some((e) => e.t === "acoes")); assert.ok(!tablesRead.includes("fin_regras"));
 });

@@ -8,6 +8,8 @@ import type { PrevisaoRecebimento } from "@/lib/finance/previsao";
 import type { ResumoMensal } from "@/lib/finance/summary";
 import { totalFixos, type PropostaFixos } from "@/lib/finance/fixos";
 import { ehAConfirmar, semMarca } from "@/lib/finance/a-confirmar";
+import { casarRegra, rotuloRegra, sugestaoRegra, termoExibicao, type Regra } from "@/lib/finance/regras";
+import { RegraSugestao } from "./RegraSugestao";
 import type { LogEntrada } from "@/lib/finance/log";
 import { CATEGORIAS, GRUPOS, MEIOS, MEIO_LABEL, MESES, type Config, type Gasto, type Meio } from "@/lib/finance/types";
 import { ConfirmCard } from "./ConfirmCard";
@@ -406,6 +408,23 @@ function DiaADia({ data, ano, mes, isAtual, run }: { data: Payload; ano: number;
   const [busy, setBusy] = useState(false);
   const [editando, setEditando] = useState<string | null>(null);
   useEffect(() => { setDia(isAtual ? String(Number(todayKey().slice(8, 10))) : "1"); }, [isAtual, ano, mes]);
+  // Regras de classificação (FINANCE_REGRAS_ENABLED): a descrição que casa com uma regra escolhe a categoria, a não ser que a
+  // pessoa toque em outra; depois de confirmar ou corrigir, o GaDu oferece "Sempre classificar…?".
+  const [regras, setRegras] = useState<{ ativo: boolean; max: number; lista: Regra[] }>({ ativo: false, max: 100, lista: [] });
+  const [catManual, setCatManual] = useState(false);
+  const [oferta, setOferta] = useState<Regra | null>(null);
+  const carregarRegras = useCallback(async () => {
+    const r = await api("/api/finance/regras");
+    if (r.ok) setRegras({ ativo: r.json.ativo === true, max: Number(r.json.max) || 100, lista: Array.isArray(r.json.regras) ? (r.json.regras as Regra[]) : [] });
+  }, []);
+  useEffect(() => { void carregarRegras(); }, [carregarRegras]);
+  const regraDoForm = regras.ativo ? casarRegra(regras.lista, desc) : null;
+  function mudarDesc(v: string) {
+    setDesc(v);
+    const r = regras.ativo ? casarRegra(regras.lista, v) : null;
+    if (r && !catManual) setCat(r.categoria);
+  }
+  const oferecer = (descricao: string, categoria: string) => setOferta(regras.ativo ? sugestaoRegra(regras.lista, descricao, categoria) : null);
 
   async function lancar(e: React.FormEvent) {
     e.preventDefault();
@@ -413,12 +432,12 @@ function DiaADia({ data, ano, mes, isAtual, run }: { data: Payload; ano: number;
     setBusy(true);
     const ok = await run(api("/api/finance/gastos", { method: "POST", body: JSON.stringify({ ano, mes, dia: Number(dia || 1), valor: valor.trim(), categoria: cat, descricao: desc, meio, origem: "manual" }) }), "Gasto lançado.");
     setBusy(false);
-    if (ok) { setValor(""); setDesc(""); }
+    if (ok) { setValor(""); setDesc(""); setCatManual(false); }
   }
   // "A confirmar": confirmar mantém a categoria e tira a marca; para trocar a categoria, edite o gasto (ou diga na conversa).
   const confirmar = (g: Gasto) => {
     const patchGasto = (body: Record<string, unknown>) => api(`/api/finance/gastos/${g.id}`, { method: "PATCH", body: JSON.stringify(body) });
-    return run(patchGasto({ descricao: semMarca(g.descricao) }), "Gasto confirmado.", () => patchGasto({ descricao: g.descricao }));
+    return run(patchGasto({ descricao: semMarca(g.descricao) }), "Gasto confirmado.", () => patchGasto({ descricao: g.descricao })).then((ok) => { if (ok) oferecer(g.descricao, g.categoria); return ok; });
   };
   const pendentes = data.gastos.filter((g) => ehAConfirmar(g.descricao)).length;
   const porDia = useMemo(() => {
@@ -435,14 +454,16 @@ function DiaADia({ data, ano, mes, isAtual, run }: { data: Payload; ano: number;
             <Field label="Valor (R$)"><input id="fin-valor" className="field" inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} placeholder="0,00" required /></Field>
             <Field label="Dia"><input className="field" inputMode="numeric" value={dia} onChange={(e) => setDia(e.target.value.replace(/\D/g, "").slice(0, 2))} required /></Field>
           </div>
-          <div className="chips" role="group" aria-label="Categoria">{CATEGORIAS.map((c) => <button type="button" key={c} className="chip" aria-pressed={cat === c} onClick={() => setCat(c)}>{c}</button>)}</div>
+          <div className="chips" role="group" aria-label="Categoria">{CATEGORIAS.map((c) => <button type="button" key={c} className="chip" aria-pressed={cat === c} onClick={() => { setCat(c); setCatManual(true); }}>{c}</button>)}</div>
           <div className="seg" role="group" aria-label="Meio de pagamento">{MEIOS.map((m) => <button type="button" key={m} aria-selected={meio === m} onClick={() => setMeio(m)}>{MEIO_LABEL[m]}</button>)}</div>
-          <label className="fld"><span>Descrição <em className="opt">(opcional)</em></span><input className="field" value={desc} maxLength={200} onChange={(e) => setDesc(e.target.value)} placeholder="Ex.: mercado do bairro" /></label>
+          <label className="fld"><span>Descrição <em className="opt">(opcional)</em></span><input className="field" value={desc} maxLength={200} onChange={(e) => mudarDesc(e.target.value)} placeholder="Ex.: mercado do bairro" /></label>
+          {regraDoForm && cat === regraDoForm.categoria && <p className="regra-nota" role="status">Categoria pela regra “{rotuloRegra(regraDoForm)}”.</p>}
           <div className="form-actions"><button className="btn btn-pri" type="submit" disabled={busy}>{busy ? "Lançando…" : "Lançar"}</button></div>
         </form>
         <p className="muted small">Também dá para falar: “gastei 45 no mercado no pix”. O GaDu prepara o lançamento e você confirma.</p>
       </Panel>
       <Panel title="Gastos do mês" icon="coin">
+        {oferta && <RegraSugestao key={`${oferta.termo}|${oferta.categoria}`} regra={oferta} onSalva={() => void carregarRegras()} onFechar={() => setOferta(null)} />}
         {pendentes > 0 && <p className="fin-warn" role="note"><Icon name="bell" size={16} />{pendentes === 1 ? "1 gasto a confirmar" : `${pendentes} gastos a confirmar`}: confira a categoria e toque em Confirmar.</p>}
         {data.gastos.length === 0 ? (
           <EmptyState icon="coin" title="Nenhum gasto neste mês" text="Lance acima ou fale com o GaDu." phrase="Gastei 45 no mercado no pix" />
@@ -457,18 +478,64 @@ function DiaADia({ data, ano, mes, isAtual, run }: { data: Payload; ano: number;
                     {ehAConfirmar(g.descricao) && <button className="btn btn-sm" onClick={() => confirmar(g)} aria-label={`Confirmar gasto de ${formatBRL(g.valor)} em ${g.categoria}`}>Confirmar</button>}
                     <button className="fin-val fin-num" aria-expanded={editando === g.id} aria-label={`Editar gasto de ${formatBRL(g.valor)}, ${g.categoria}`} onClick={() => setEditando(editando === g.id ? null : g.id)}>{formatBRL(g.valor)}</button>
                   </div>
-                  {editando === g.id && <GastoEditor g={g} run={run} onClose={() => setEditando(null)} />}
+                  {editando === g.id && <GastoEditor g={g} run={run} onClose={() => setEditando(null)} onSalvo={(categoria, descricao) => { if (categoria !== g.categoria) oferecer(descricao, categoria); }} />}
                 </div>
               ))}
             </div>
           </div>
         ))}
       </Panel>
+      {regras.ativo && <RegrasPanel regras={regras.lista} max={regras.max} run={run} recarregar={carregarRegras} />}
     </>
   );
 }
 
-function GastoEditor({ g, run, onClose }: { g: Gasto; run: Run; onClose: () => void }) {
+/** Regras de classificação: lista com Remover (com Desfazer) e um formulário curto para criar. Também dá para falar. */
+function RegrasPanel({ regras, max, run, recarregar }: { regras: Regra[]; max: number; run: Run; recarregar: () => Promise<void> }) {
+  const [termo, setTermo] = useState("");
+  const [cat, setCat] = useState<string>("Transporte");
+  const [busy, setBusy] = useState(false);
+  const put = (t: string, c: string) => api("/api/finance/regras", { method: "PUT", body: JSON.stringify({ termo: t, categoria: c }) });
+  const del = (t: string) => api(`/api/finance/regras?termo=${encodeURIComponent(t)}`, { method: "DELETE" });
+  const comRecarga = <T,>(p: Promise<T>) => p.then(async (x) => { await recarregar(); return x; });
+  async function salvar(e: React.FormEvent) {
+    e.preventDefault();
+    if (!termo.trim() || !cat.trim()) return;
+    setBusy(true);
+    const r = await put(termo, cat);
+    const anterior = typeof r.json.anterior === "string" ? r.json.anterior : null;
+    const t = (r.json.regra as Regra | undefined)?.termo ?? termo;
+    const ok = await run(Promise.resolve(r), "Regra salva.", () => comRecarga(anterior ? put(t, anterior) : del(t)));
+    setBusy(false);
+    if (ok) { setTermo(""); await recarregar(); }
+  }
+  const remover = async (r: Regra) => { if (await run(del(r.termo), "Regra removida.", () => comRecarga(put(r.termo, r.categoria)))) await recarregar(); };
+  return (
+    <Panel title="Regras de classificação" icon="spark">
+      <p className="muted small">Quando a descrição do gasto tem o termo, o GaDu usa a categoria sozinho. Vale o termo mais longo.</p>
+      {regras.length === 0
+        ? <EmptyState icon="spark" title="Nenhuma regra ainda" text="Crie aqui ou fale com o GaDu." phrase="Uber é sempre transporte" />
+        : <div className="rows">{regras.map((r) => (
+          <div className="fin-row" key={r.termo}>
+            <div className="grow"><span className="t">{termoExibicao(r.termo)}</span><span className="s">{r.categoria}</span></div>
+            <button className="btn btn-sm" onClick={() => void remover(r)} aria-label={`Remover a regra ${rotuloRegra(r)}`}>Remover</button>
+          </div>
+        ))}</div>}
+      {regras.length < max
+        ? <form className="fin-edit" onSubmit={salvar} aria-label="Nova regra">
+          <div className="two">
+            <Field label="Termo"><input className="field" value={termo} maxLength={40} onChange={(e) => setTermo(e.target.value)} placeholder="Ex.: uber" required /></Field>
+            <Field label="Categoria"><input className="field" list="fin-cats-regra" value={cat} maxLength={40} onChange={(e) => setCat(e.target.value)} required /></Field>
+          </div>
+          <datalist id="fin-cats-regra">{CATEGORIAS.map((c) => <option key={c} value={c} />)}</datalist>
+          <div className="form-actions"><button className="btn btn-pri" type="submit" disabled={busy || !termo.trim()}>{busy ? "Salvando…" : "Salvar regra"}</button></div>
+        </form>
+        : <p className="muted small">Você chegou ao limite de {max} regras. Remova uma para criar outra.</p>}
+    </Panel>
+  );
+}
+
+function GastoEditor({ g, run, onClose, onSalvo }: { g: Gasto; run: Run; onClose: () => void; onSalvo?: (categoria: string, descricao: string) => void }) {
   const [valor, setValor] = useState(String(g.valor).replace(".", ","));
   const [dia, setDia] = useState(String(g.dia));
   const [cat, setCat] = useState(g.categoria);
@@ -476,7 +543,7 @@ function GastoEditor({ g, run, onClose }: { g: Gasto; run: Run; onClose: () => v
   const [desc, setDesc] = useState(g.descricao);
   const [confirma, setConfirma] = useState(false);
   return (
-    <form className="fin-edit" aria-label="Editar gasto" onSubmit={async (e) => { e.preventDefault(); if (await run(api(`/api/finance/gastos/${g.id}`, { method: "PATCH", body: JSON.stringify({ valor: valor.trim(), dia: Number(dia), categoria: cat, meio, descricao: desc }) }), "Gasto atualizado.")) onClose(); }}>
+    <form className="fin-edit" aria-label="Editar gasto" onSubmit={async (e) => { e.preventDefault(); if (await run(api(`/api/finance/gastos/${g.id}`, { method: "PATCH", body: JSON.stringify({ valor: valor.trim(), dia: Number(dia), categoria: cat, meio, descricao: desc }) }), "Gasto atualizado.")) { onClose(); onSalvo?.(cat.trim(), desc); } }}>
       <div className="two">
         <Field label="Valor (R$)"><input id="fin-valor" className="field" inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} required /></Field>
         <Field label="Dia"><input className="field" inputMode="numeric" value={dia} onChange={(e) => setDia(e.target.value.replace(/\D/g, "").slice(0, 2))} required /></Field>

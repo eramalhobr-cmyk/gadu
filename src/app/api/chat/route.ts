@@ -41,6 +41,7 @@ import { goalsEnabled } from "@/lib/goals/flag";
 import type { MetaDraft } from "@/lib/goals/types";
 import { collectFinance, financeProposalRules, formatFinanceBlock } from "@/lib/core/finance";
 import { financeEnabled } from "@/lib/finance/flag";
+import { aplicarRegra, carregarRegras, completarRegra, financeRegrasEnabled, pedidoRegra } from "@/lib/finance/regras";
 import { modeling3dEnabled } from "@/lib/3d/flag";
 import { comprasEnabled } from "@/lib/compras/flag";
 import { agendaFilhosEnabled } from "@/lib/filhos/flag";
@@ -480,7 +481,10 @@ export async function POST(request: Request) {
         // Gastos: só propostas (nada é gravado aqui). Só quando a mensagem tinha a intenção de lançar e Finanças está ligado.
         // Descrição com termo bloqueado ou dado sensível é descartada; o valor e a categoria seguem.
         if (finIntent?.kind === "gasto" && gastoProposals.length && !finConversa) {
-          send({ t: "gastos", items: gastoProposals.map((g) => (isSensitive(g.descricao) || blockedTerm(g.descricao, blocked) ? { ...g, descricao: "" } : g)) });
+          // Regras de classificação da pessoa ("Uber → Transporte") valem antes de "a confirmar". Um gasto só: a frase dita também serve para achar o termo.
+          const regras = financeRegrasEnabled() ? await carregarRegras(supabase, user.id) : [];
+          const comRegra = regras.length ? gastoProposals.map((g) => aplicarRegra(g, regras, gastoProposals.length === 1 ? message : undefined)) : gastoProposals;
+          send({ t: "gastos", items: comRegra.map((g) => (isSensitive(g.descricao) || blockedTerm(g.descricao, blocked) ? { ...g, descricao: "" } : g)) });
         }
         // Metas: só propostas (nada é gravado aqui). A etiqueta vira o id real NO SERVIDOR, só entre as metas que a pessoa pode atualizar por aqui.
         let metaSent = false;
@@ -504,9 +508,11 @@ export async function POST(request: Request) {
           acoesOk = [...acoesOk.filter((a) => a.tipo !== "salario_simular"), { ...base, salvar: dele?.tipo === "salario_simular" ? dele.salvar : false }];
         }
         acoesOk = acoesPermitidas(agente, completarAcoesFinanceiras(acoesOk, finConversa));
+        // Regra de classificação dita ("Uber é sempre transporte"): reconhecida por regra, vira cartão de confirmação (nunca grava aqui).
+        if (financeEnabled() && financeRegrasEnabled() && pode(agente, "financas")) acoesOk = acoesPermitidas(agente, completarRegra(acoesOk, pedidoRegra(message)));
         if (acoesOk.length) {
           const { actions, misses } = await resolveAcoes(supabase, user.id, acoesOk, {
-            listaCompras: listaComprasEnabled(), agendaFilhos: agendaFilhosEnabled(), goals: goalsEnabled(), finance: financeEnabled(), modeling3d: modeling3dEnabled(),
+            listaCompras: listaComprasEnabled(), agendaFilhos: agendaFilhosEnabled(), goals: goalsEnabled(), finance: financeEnabled(), regras: financeRegrasEnabled(), modeling3d: modeling3dEnabled(),
             // Agenda do Google só para achar o evento pelo nome (token da própria pessoa, só no servidor).
             calendar: async (from, to) => events(await accessToken(supabase, user.id), from, to),
             // E-mails não lidos só para recalcular as percepções de hoje (ação "percepcao").
