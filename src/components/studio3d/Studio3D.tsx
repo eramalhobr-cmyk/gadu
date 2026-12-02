@@ -1,11 +1,11 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { analyze, type Report } from "@/lib/3d/checks";
+import { analyze, partesConectadas, type Report } from "@/lib/3d/checks";
 import { PEDIDO_MAX, TRIANGULOS_MAX } from "@/lib/3d/limits";
 import { boundingBox, parseStl, placeOnBed, triangleCount, type Mesh } from "@/lib/3d/mesh";
 import { applyParams, defaultValues, parseParams, type Param, type ParamValues } from "@/lib/3d/params";
 import { encodeBinaryStl } from "@/lib/3d/stl";
-import { A1_TEMPLATE_AVAILABLE, A1_TEMPLATE_PENDING_TEXT, build3mf } from "@/lib/3d/threemf";
+import { build3mf } from "@/lib/3d/threemf";
 import { ScadRenderer } from "@/lib/3d/worker-client";
 import { Icon } from "../ui";
 import { PageHeader, Panel } from "../kit";
@@ -13,14 +13,37 @@ import { Viewer3D, type Captura } from "./Viewer3D";
 import { IMAGEM_DATAURL_MAX } from "@/lib/3d/render-imagem";
 import "./studio3d.css";
 import { AJUSTE_3D_KEY, CRIAR_3D_KEY, lerAjuste, lerCriacao } from "@/lib/3d/ajuste-voz";
-import { mensagemQualidade, problemasQualidade } from "@/lib/3d/qualidade";
+import { mensagemQualidade, problemasQualidade, type Geometria } from "@/lib/3d/qualidade";
+import { veredito } from "@/lib/3d/veredito";
+import { canSpeak, Speaker } from "@/lib/speech";
 
 type Modo = "novo" | "refinar" | "corrigir";
 type RenderState = { state: "idle" | "busy" | "ok" | "erro"; error?: string; log?: string };
 
 const EXEMPLOS = ["Um suporte de celular com 70 mm de largura", "Uma caixa com tampa, 100 × 60 × 40 mm", "Um gancho de parede para chaves"];
-const STATUS_ICON = { ok: "check", aviso: "bell", erro: "x" } as const;
-const STATUS_TEXT = { ok: "Ok", aviso: "Atenção", erro: "Problema" } as const;
+const STATUS_ICON = { ok: "check", aviso: "bell", erro: "x", nao_checado: "history" } as const;
+const STATUS_TEXT = { ok: "Ok", aviso: "Atenção", erro: "Problema", nao_checado: "Não checado" } as const;
+const VEREDITO_ICON = { pode: "check", atencao: "bell", nao_checado: "history" } as const;
+
+/** Caixa da peça inteira e de cada corpo, para conferir contra o pedido e o cabeçalho do código. */
+function geometria(m: Mesh): Geometria | null {
+  const b = boundingBox(m);
+  if (!b) return null;
+  return { size: b.size, corpos: partesConectadas(m).map((q) => [q.max[0] - q.min[0], q.max[1] - q.min[1], q.max[2] - q.min[2]] as [number, number, number]) };
+}
+
+/** Fala com a voz do aparelho, respeitando Ajustes (voz desligada = só escrito). */
+function falar(texto: string) {
+  if (!canSpeak()) return;
+  try {
+    const p = JSON.parse(localStorage.getItem("gadu.prefs") || "{}") as { voice?: unknown; voiceURI?: unknown; rate?: unknown };
+    if (p.voice === false) return;
+    const sp = new Speaker();
+    const rate = Number(p.rate);
+    sp.prefs = { voiceURI: typeof p.voiceURI === "string" ? p.voiceURI : "", rate: Number.isFinite(rate) && rate >= 0.7 && rate <= 1.6 ? rate : 1 };
+    sp.announce(texto);
+  } catch { /* sem voz: o veredito continua escrito na tela */ }
+}
 
 const f = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
 
@@ -84,7 +107,11 @@ export function Studio3D({ abrir }: { abrir?: string } = {}) {
   const [abrindo, setAbrindo] = useState<string | null>(null);
   // Correção automática de qualidade: no máximo UMA por pedido. `pendente` = peça nova/ajustada ainda não conferida.
   const [analisado, setAnalisado] = useState("");
-  const pendente = useRef<{ pecaId: string; scad: string; pedido: string; zAntes: number | null } | null>(null);
+  const pendente = useRef<{ pecaId: string; scad: string; pedido: string; zAntes: number | null; modo: Modo } | null>(null);
+  // Veredito falado uma vez quando a peça veio pela conversa (abrir, criar ou ajustar), depois da conferência.
+  const falarVeredito = useRef(Boolean(abrir));
+  const iaEmCurso = useRef(false);
+  const [bambuDica, setBambuDica] = useState(false);
   const valoresSalvos = useRef("{}");
   const rolarAoAbrir = useRef(false);
   const captura = useRef<Captura | null>(null);
@@ -238,6 +265,7 @@ export function Studio3D({ abrir }: { abrir?: string } = {}) {
 
   /** `auto`: correção de qualidade pedida pelo próprio Studio (no máximo uma por pedido, sem laço). */
   const pedirIA = useCallback(async (modo: Modo, texto: string, auto?: { erro: string }) => {
+    iaEmCurso.current = true;
     setGerando(true); setErroIA("");
     // A medida de Z de antes só vale para "N mm mais alto" se os controles estavam nos valores do código (o ajuste da IA os reinicia).
     const zAntes = modo === "refinar" && mesh && JSON.stringify(values) === JSON.stringify(defaultValues(params)) ? boundingBox(mesh)?.size[2] ?? null : null;
@@ -266,10 +294,11 @@ export function Studio3D({ abrir }: { abrir?: string } = {}) {
       // A peça nova/ajustada fica à vista (a página não pode ficar parada lá embaixo, longe da prévia).
       mostrarPeca(false);
       const salvo = await persistencia;
-      if (salvo && modo !== "corrigir") pendente.current = { pecaId: salvo, scad: body.scad, pedido: texto, zAntes };
+      if (salvo && modo !== "corrigir") pendente.current = { pecaId: salvo, scad: body.scad, pedido: texto, zAntes, modo };
     } catch {
       setErroIA(httpMessage(0, null));
     } finally {
+      iaEmCurso.current = false;
       setGerando(false);
     }
   }, [scad, render.state, render.error, render.log, salvar, pecaId, mesh, values, params]);
@@ -283,6 +312,7 @@ export function Studio3D({ abrir }: { abrir?: string } = {}) {
     try { texto = lerCriacao(sessionStorage.getItem(CRIAR_3D_KEY)); sessionStorage.removeItem(CRIAR_3D_KEY); } catch { texto = null; }
     if (!texto) return;
     setPedido(texto);
+    falarVeredito.current = true;
     void pedirIA("novo", texto);
   }, [abrir, pedirIA]);
 
@@ -292,6 +322,7 @@ export function Studio3D({ abrir }: { abrir?: string } = {}) {
     if (!texto || !scad || pecaId !== abrir || gerando || !((render.state === "ok" && mesh) || render.state === "erro")) return;
     ajusteVoz.current = null;
     setAjuste(texto);
+    falarVeredito.current = true;
     void pedirIA("refinar", texto);
   }, [scad, pecaId, abrir, gerando, pedirIA, render.state, mesh]);
 
@@ -300,11 +331,22 @@ export function Studio3D({ abrir }: { abrir?: string } = {}) {
     const p = pendente.current;
     if (!p || p.pecaId !== pecaId || gerando || render.state !== "ok" || !mesh || !report || analisado !== p.scad || scad !== p.scad) return;
     pendente.current = null;
-    const problemas = problemasQualidade({ report, pedido: p.pedido, zAntes: p.zAntes, zDepois: boundingBox(mesh)?.size[2] ?? null });
+    // Conferência da caixa e dos corpos contra o pedido (e, na peça nova, contra o cabeçalho "// medidas:" do código).
+    const problemas = problemasQualidade({ report, pedido: p.pedido, zAntes: p.zAntes, zDepois: boundingBox(mesh)?.size[2] ?? null, geometria: geometria(mesh), scad: p.modo === "novo" ? p.scad : undefined });
     if (!problemas.length) return;
     setAviso("Conferi a peça e achei um problema. Pedi uma correção à IA, uma vez só.");
     void pedirIA("corrigir", p.pedido, { erro: mensagemQualidade(problemas) });
   }, [gerando, render.state, mesh, report, analisado, scad, pecaId, pedirIA]);
+
+  // Veredito atual: só vale para a malha montada com o código e os controles de agora; senão, "Não checado".
+  const atual = render.state === "ok" && report && analisado === scad ? report : null;
+  const vered = useMemo(() => veredito(atual), [atual]);
+
+  useEffect(() => {
+    if (!falarVeredito.current || !atual || gerando || iaEmCurso.current || pendente.current) return;
+    falarVeredito.current = false;
+    falar(vered.fala);
+  }, [atual, gerando, vered]);
 
   const voltar = () => {
     const prev = anteriores[anteriores.length - 1];
@@ -392,12 +434,20 @@ export function Studio3D({ abrir }: { abrir?: string } = {}) {
               )}
 
               <Panel title="Baixar" icon="folder">
+                <div id="s3d-veredito" className={`s3d-vered ${vered.resultado}`} role="status" aria-live="polite">
+                  <span className="s3d-ci" aria-hidden="true"><Icon name={VEREDITO_ICON[vered.resultado]} size={16} /></span>
+                  <div>
+                    <b>{vered.rotulo}</b>
+                    <ul>{vered.motivos.map((m) => <li key={m}>{m}</li>)}</ul>
+                  </div>
+                  <button className="btn btn-sm" type="button" onClick={() => falar(vered.fala)} aria-label="Ouvir o veredito">Ouvir</button>
+                </div>
                 <div className="s3d-dl">
                   <button className="btn btn-pri" disabled={!mesh || render.state === "busy"} onClick={() => mesh && download(encodeBinaryStl(mesh, "GaDu 3D"), `${nome}.stl`, "model/stl")}>Baixar STL</button>
                   <button className="btn" disabled={!mesh || render.state === "busy"} onClick={() => mesh && download(build3mf(mesh, ultimoPedido || "Peça GaDu"), `${nome}.3mf`, "model/3mf")}>Baixar 3MF</button>
-                  <button className="btn" disabled={!A1_TEMPLATE_AVAILABLE} aria-describedby="s3d-a1-note">3MF A1 PLA 0.4 (projeto Bambu Studio)</button>
+                  <button className="btn" disabled={!mesh || render.state === "busy"} aria-describedby="s3d-bambu-note" onClick={() => { if (mesh) { download(build3mf(mesh, ultimoPedido || "Peça GaDu"), `${nome}.3mf`, "model/3mf"); setBambuDica(true); } }}>Abrir no Bambu Studio</button>
                 </div>
-                <p id="s3d-a1-note" className="muted small">{A1_TEMPLATE_PENDING_TEXT}. Por enquanto, abra o STL ou o 3MF no Bambu Studio e escolha a A1, o bico 0.4 e o PLA.</p>
+                <p id="s3d-bambu-note" className="muted small" role={bambuDica ? "status" : undefined}>{bambuDica ? "Baixei o 3MF. No computador, abra o arquivo com o Bambu Studio (dois cliques ou arraste para a janela) e escolha A1, bico 0,4 e PLA." : "O botão baixa o 3MF; o Bambu Studio não abre sozinho. Lá, escolha A1, bico 0,4 e PLA."}</p>
               </Panel>
             </div>
 

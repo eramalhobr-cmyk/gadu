@@ -1026,6 +1026,9 @@ describe("app com login", () => {
     assert.match(await p.locator("#s3d-pedido").innerText(), /cubo de teste de 20 mm/i);
     assert.match(await p.locator("#s3d-versoes").innerText(), /Versões \(2\)/);
     await aguardarVisivel("#s3d-peca");
+    // Veredito único junto do botão de baixar: o cubo de 22 mm passa em tudo depois de montado.
+    await p.waitForFunction(() => /Pode imprimir/.test(document.querySelector("#s3d-veredito")?.textContent || ""), null, { timeout: 45_000 });
+    await p.getByRole("button", { name: "Abrir no Bambu Studio" }).waitFor();
     await p.context().close();
   });
   test("Financeiro pela conversa: lançar os fixos do mês num cartão só, nada gravado antes do toque, e Desfazer", async () => {

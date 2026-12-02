@@ -72,6 +72,6 @@ test("modelo de projeto (FICTÍCIO): troca só a geometria e mantém o resto byt
   await assert.rejects(injectIntoTemplate(writeZip([storedEntry("x.txt", new Uint8Array(1))]), box(1, 1, 1), async (r) => r));
 });
 
-test("o botão do modelo A1 continua desativado até o Eduardo enviar o projeto", () => {
+test("modelo de projeto A1 fora da tela (decisão de 30/11: o 3MF comum basta)", () => {
   assert.equal(A1_TEMPLATE_AVAILABLE, false);
 });

@@ -87,6 +87,6 @@ export async function injectIntoTemplate(template: Uint8Array, mesh: Mesh, infla
   return writeZip(next);
 }
 
-/** O botão "3MF A1 PLA 0.4" só liga quando houver um modelo de projeto real. Enquanto isso: desativado. */
+/** Decisão de 30/11/2026: o 3MF comum abre e imprime bem no Bambu Studio; o modelo de projeto A1 não é mais pedido.
+ * A função `injectIntoTemplate` fica pronta e testada, mas não há botão para ela. */
 export const A1_TEMPLATE_AVAILABLE = false;
-export const A1_TEMPLATE_PENDING_TEXT = "Aguardando o modelo de projeto do Eduardo";

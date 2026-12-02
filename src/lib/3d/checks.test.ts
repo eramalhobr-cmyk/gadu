@@ -78,7 +78,7 @@ test("balanço: peça com topo mais largo avisa; cubo não", () => {
 
 test("analyze reúne tudo", () => {
   const r = analyze(box(30, 20, 10));
-  assert.equal(r.checks.length, 7);
+  assert.equal(r.checks.length, 9);
   assert.equal(r.erros, 0);
   assert.equal(r.ok, true);
   assert.equal(analyze(box(300, 20, 10)).ok, false);
@@ -112,4 +112,53 @@ test("medidas: pega altura 40 no controle com malha de 28 mm (caixa com tampa)",
   assert.match(errado.mensagem, /28/);
   const ok = checkMedidas(box(80, 60, 40), params, { comprimento: 80, profundidade: 60, altura: 40, parede: 2 });
   assert.equal(ok.status, "ok");
+});
+
+test("folga: vão de 0,2 mm entre paredes de frente é achado; 2 mm passa; cubo não tem vão", async () => {
+  const { checkFolga, estimateMinGap } = await import("./checks.ts");
+  const estreito = { positions: Float32Array.from([...boxTris(0, 0, 0, 10, 10, 10), ...boxTris(10.2, 0, 0, 20, 10, 10)]) };
+  const g = estimateMinGap(estreito);
+  assert.ok(g !== null && Math.abs(g - 0.2) < 0.01, `vão ${g}`);
+  const c = checkFolga(estreito);
+  assert.equal(c.status, "aviso");
+  assert.equal(c.estimativa, true);
+  assert.match(c.mensagem, /0,2 mm/);
+  assert.match(c.sugestao ?? "", /0,2 a 0,3 mm/);
+  const largo = { positions: Float32Array.from([...boxTris(0, 0, 0, 10, 10, 10), ...boxTris(12, 0, 0, 20, 10, 10)]) };
+  assert.equal(checkFolga(largo).status, "ok");
+  assert.equal(estimateMinGap(box(20, 20, 20)), null);
+  assert.equal(checkFolga(box(20, 20, 20)).status, "ok");
+});
+
+test("folga: vão só em Z (camada) não conta; malha aberta = não checado; furo declarado < 0,4 mm = aviso", async () => {
+  const { checkFolga, declaredGapIssues } = await import("./checks.ts");
+  // placa a 0,2 mm acima de outra: vão vertical, feito pela altura de camada
+  const empilhado = { positions: Float32Array.from([...boxTris(0, 0, 0, 10, 10, 2), ...boxTris(0, 0, 2.2, 10, 10, 4)]) };
+  assert.equal(checkFolga(empilhado).status, "ok");
+  assert.equal(checkFolga(box(10, 10, 10), [], {}, false).status, "nao_checado");
+  const params = parseParams("furo = 0.3; // [0.1:0.1:10] Furo (mm)\nfolga = 0.2; // [0.1:0.05:0.6] Folga (mm)\ncube(10);");
+  assert.deepEqual(declaredGapIssues(params, {}).length, 1, "a folga de encaixe de 0,2 mm não é cobrada");
+  assert.equal(checkFolga(box(10, 10, 10), params, {}).status, "aviso");
+  assert.equal(checkFolga(box(10, 10, 10), params, { furo: 3 }).status, "ok");
+});
+
+test("ponte: teto plano no ar de vão estimado ≥ 15 mm é aviso; mesa pequena e cubo passam", async () => {
+  const { checkPonte, pontes } = await import("./checks.ts");
+  const mesa = (w: number, d: number) => ({ positions: Float32Array.from([...boxTris(0, 0, 0, 3, d, 10), ...boxTris(w - 3, 0, 0, w, d, 10), ...boxTris(0, 0, 10, w, d, 13)]) });
+  const grande = checkPonte(mesa(60, 40));
+  assert.equal(grande.status, "aviso");
+  assert.match(grande.mensagem, /vão de pelo menos 24 mm/);
+  assert.equal(pontes(mesa(60, 40))[0]!.z, 10);
+  assert.equal(checkPonte(mesa(20, 10)).status, "ok");
+  assert.equal(checkPonte(box(30, 30, 30)).status, "ok");
+  assert.match(checkPonte(box(30, 30, 30)).mensagem, /Não há teto/);
+  assert.equal(checkPonte({ positions: new Float32Array(0) }).status, "nao_checado");
+});
+
+test("analyze: inclui furos/vãos e pontes; parede impossível de estimar é não checado (não aviso)", () => {
+  const ids = analyze(box(10, 10, 10)).checks.map((c) => c.id);
+  assert.ok(ids.includes("folga") && ids.includes("ponte"));
+  // um triângulo só: não dá para estimar parede
+  const tri = { positions: Float32Array.from([0, 0, 0, 1, 0, 0, 0, 1, 0]) };
+  assert.equal(checkWall(tri).status, "nao_checado");
 });

@@ -95,3 +95,11 @@ test("regras e prompt: correção de qualidade e causa no corpo da rota", () => 
   assert.ok(!GenerateBody.safeParse({ modo: "refinar", pedido: "x", scad: "cube(1);", causa: "qualidade" }).success, "causa só na correção");
   assert.ok(!GenerateBody.safeParse({ modo: "novo", pedido: "x", causa: "qualidade" }).success);
 });
+
+test("SCAD_RULES: cabeçalho de medidas, parâmetros nomeados nos módulos, folgas de encaixe e pontes", () => {
+  assert.match(SCAD_RULES, /\/\/ medidas: 100 x 60 x 40 mm; corpos: 1/);
+  assert.match(SCAD_RULES, /module caixa\(largura, profundidade, altura\)/);
+  assert.match(SCAD_RULES, /0,2 a 0,3 mm/);
+  assert.match(SCAD_RULES, /no mínimo 0,4 mm/);
+  assert.match(SCAD_RULES, /15 mm/);
+});
