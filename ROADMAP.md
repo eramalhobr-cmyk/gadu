@@ -13,24 +13,33 @@ Pedido do Eduardo: no mínimo 5 frentes em paralelo, cada uma até a publicaçã
 | Financeiro pela conversa: "paguei a luz", "lança os fixos", "a confirmar" | #145 | publicado · registro `fin_log` aplicado em 30/11 e ligado (`FINANCE_LOG_ENABLED=1`) |
 | Design System etapa 2: estilos inline, CSS duplicado, `Field` | #146 | publicado |
 
-### Onda 2 · próxima
+### Onda 2 · publicada em 02/12/2026 (6 frentes)
+| Frente | Situação |
+|---|---|
+| ~~Voz natural~~ | aprovada e ligada em 30/11 (`SPEECH_ENABLED=1`) |
+| ~~Conversa por voz mais fluida~~ | #154: a voz começa na 1ª frase, etapas claras na tela de escuta, "Ouça a pergunta" / "Pode falar: sim ou não" na confirmação, bipe ao abrir o microfone |
+| ~~Investimentos · Minha lista por voz~~ | #152: tabela `invest_lista` com RLS (migração aplicada), "acompanha a Nvidia", até 30 papéis |
+| ~~Financeiro · regras de classificação~~ | #151: tabela `fin_regras` com RLS (migração aplicada), "sempre que for Padaria, é Mercado" |
+| ~~Metas fase 3 · recomendações~~ | #149: "o que priorizo nas metas?" com dados reais |
+| ~~Busca por significado nas conversas~~ | #153: mensagens indexadas, custo de embeddings no orçamento (migração aplicada), "Buscar por assunto" na Memória |
+| ~~3D · veredito de impressão~~ | #150: um veredito só (pronto, atenção ou não imprime), furo < 0,4 mm, ponte, medida pedida x gerada, "Abrir no Bambu Studio" |
+| ~~Consumo · editar o teto de cada pessoa~~ | 30/11 |
+
+### Onda 2 · o que sobrou
 | Frente | Depende de |
 |---|---|
-| ~~Voz natural~~: aprovada e ligada em 30/11 (migração aplicada, `SPEECH_ENABLED=1`); validar no aparelho | — |
-| Investimentos · lista própria por voz ("acompanha a Nvidia"), tabela por pessoa com RLS | aprovação (migração) |
+| Textos sem cara de IA (unslop): guias, teste de textos e fala sem muletas | PR #155 em CI |
+| Regra de estilo no prompt do chat (sem elogio de abertura, sem "vale lembrar", sem emoji) | decisão do Eduardo |
 | Investimentos · dados fundamentais de fonte confiável e teste mais longo, depois nota diária no briefing com teto | aprovação (custo) |
-| ~~Consumo · editar o teto de cada pessoa~~: feito em 30/11 | — |
-| Financeiro · regras de classificação (`fin_regras`) | aprovação (migração) |
-| Metas fase 3 (recomendações com dados reais) e busca por significado (embeddings) | — |
 | Rascunho de resposta no Gmail, com aprovação | permissão no Google Cloud |
 
 ### Onda 3 · decisões ou arquivos do Eduardo
 - Segurança: senhas vazadas (painel do Supabase) e S-09 (plano Pro ou cópia agendada); S-08 organizações.
-- 3D: projeto 3MF da A1, guardar `.scad` e versões, figura a partir de foto.
+- 3D: guardar `.scad` e versões, figura a partir de foto. O projeto 3MF da A1 não é necessário: o arquivo do GaDu já abre e imprime no Bambu Studio (Eduardo, 30/11).
 - Spotify, logo novo, Casa Inteligente (adiada).
 
 ### Sempre em paralelo (no aparelho)
-- Checklist do celular: transcrição na nuvem, Lembretes, Financeiro por voz, Investimentos, Voltar do Android, Gmail.
+- Checklist do celular: transcrição na nuvem, Lembretes, Financeiro por voz, Investimentos, Voltar do Android, Gmail. Onda 2: conversa por voz (tempo até a 1ª palavra, confirmação), Minha lista, regra do Financeiro, Buscar por assunto, veredito do 3D.
 
 ## Próximo ciclo · painéis e acompanhamento
 
