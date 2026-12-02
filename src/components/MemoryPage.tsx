@@ -10,6 +10,15 @@ import { Icon } from "./ui";
 
 type Memory = { id: number; content: string; area: string; origin: string; status: "pending" | "approved" };
 type Hit = { kind: "memoria" | "conversa" | "mensagem" | "tarefa" | "projeto"; id: number; text: string; sub: string; conversationId?: number; semantic?: boolean };
+type SemResult = { kind: string; ref_id: number; content: string; similarity: number; conversation_id?: number | null; origin?: string };
+/** Ordem dos grupos nos resultados da busca por assunto. */
+const GRUPOS: { kind: Hit["kind"]; titulo: string }[] = [
+  { kind: "memoria", titulo: "Memórias" },
+  { kind: "mensagem", titulo: "Nas conversas" },
+  { kind: "conversa", titulo: "Conversas" },
+  { kind: "tarefa", titulo: "Tarefas" },
+  { kind: "projeto", titulo: "Projetos" },
+];
 
 import { AREAS } from "@/lib/presets";
 const ORIGINS = ["ChatGPT", "Claude", "Gemini", "Outra"] as const;
@@ -38,7 +47,7 @@ export function MemoryPage({ blocked, onChange, onOpenConversation }: { blocked:
     const id = setTimeout(async () => {
       const opt = { type: "websearch" as const, config: "portuguese" };
       const [sem, m, c, msg] = await Promise.all([
-        fetch(`/api/search?q=${encodeURIComponent(q.trim().slice(0, 300))}`).then((r) => r.json()).catch(() => ({ results: [] })) as Promise<{ results: { kind: string; ref_id: number; content: string; similarity: number }[] }>,
+        fetch(`/api/search?q=${encodeURIComponent(q.trim().slice(0, 300))}`).then((r) => r.json()).catch(() => ({ results: [] })) as Promise<{ results?: SemResult[] }>,
         db.from("memories").select("id, content, area, status").textSearch("search", words, opt).limit(10),
         db.from("conversations").select("id, title, summary, updated_at").textSearch("search", words, opt).order("updated_at", { ascending: false }).limit(8),
         db.from("messages").select("id, content, conversation_id, created_at, role").textSearch("search", words, opt).order("created_at", { ascending: false }).limit(10),
@@ -50,11 +59,15 @@ export function MemoryPage({ blocked, onChange, onOpenConversation }: { blocked:
       ];
       // Busca por significado primeiro (encontra mesmo sem as palavras exatas), sem repetir o que a busca por palavras achou.
       const seen = new Set(out.map((h) => `${h.kind}-${h.id}`));
-      const kindMap: Record<string, Hit["kind"]> = { memory: "memoria", conversation: "conversa", task: "tarefa", project: "projeto" };
+      const kindMap: Record<string, Hit["kind"]> = { memory: "memoria", conversation: "conversa", message: "mensagem", task: "tarefa", project: "projeto" };
       const semHits: Hit[] = (sem.results ?? [])
-        .map((r) => ({ kind: kindMap[r.kind] ?? "memoria", id: r.ref_id, text: r.content.slice(0, 200), sub: "parecido com a busca", conversationId: r.kind === "conversation" ? r.ref_id : undefined, semantic: true }))
+        .map((r) => ({
+          kind: kindMap[r.kind] ?? "memoria", id: r.ref_id, text: r.content.slice(0, 200), sub: r.origin ? `Por assunto · ${r.origin}` : "Parecido com a busca",
+          conversationId: r.conversation_id ?? (r.kind === "conversation" ? r.ref_id : undefined), semantic: true,
+        }))
         .filter((h) => !seen.has(`${h.kind}-${h.id}`));
-      setHits([...semHits.slice(0, 6), ...out]);
+      // Por assunto primeiro (acha mesmo sem as palavras exatas); depois, por palavras. Na tela, agrupado por tipo.
+      setHits([...semHits.slice(0, 10), ...out]);
     }, 300);
     return () => clearTimeout(id);
   }, [q, db]);
@@ -75,6 +88,15 @@ export function MemoryPage({ blocked, onChange, onOpenConversation }: { blocked:
     () => db.from("memories").update({ status: "approved" }).in("id", ids),
     { text: ids.length > 1 ? "Memórias aprovadas." : "Memória aprovada.", revert: () => db.from("memories").update({ status: "pending" }).in("id", ids) });
 
+  /** Leva até a memória na lista (e a destaca por um instante). */
+  const verMemoria = (id: number) => {
+    const el = document.getElementById(`mem-${id}`);
+    if (!el) { showNotice("Essa memória não está mais na lista."); return; }
+    el.scrollIntoView({ block: "center", behavior: "smooth" });
+    el.classList.add("mem-destaque");
+    setTimeout(() => el.classList.remove("mem-destaque"), 2000);
+  };
+
   const KIND = { memoria: "Memória", conversa: "Conversa", mensagem: "Mensagem", tarefa: "Tarefa", projeto: "Projeto" } as const;
   const byArea = approved.reduce<Record<string, Memory[]>>((acc, m) => { (acc[m.area] ??= []).push(m); return acc; }, {});
 
@@ -84,8 +106,8 @@ export function MemoryPage({ blocked, onChange, onOpenConversation }: { blocked:
       summary={items ? <Summary items={[{ n: pending.length, label: "para revisar", tone: "hot" }, { n: approved.length, label: "que eu sei sobre você" }]} /> : undefined}>
         <div className="search">
           <Icon name="spark" size={18} />
-          <label className="sr" htmlFor="mem-q">Buscar na memória</label>
-          <input id="mem-q" className="search-input" type="search" enterKeyHint="search" autoComplete="off" placeholder="Buscar em memórias e conversas" value={q} onChange={(e) => setQ(e.target.value)} />
+          <label className="sr" htmlFor="mem-q">Buscar por assunto</label>
+          <input id="mem-q" className="search-input" type="search" enterKeyHint="search" autoComplete="off" placeholder="Buscar por assunto" value={q} onChange={(e) => setQ(e.target.value)} />
           {q && <button className="icon-btn" onClick={() => setQ("")} aria-label="Limpar busca"><Icon name="x" size={16} /></button>}
         </div>
         {error && <div className="notice" role="alert">{error}</div>}
@@ -93,20 +115,28 @@ export function MemoryPage({ blocked, onChange, onOpenConversation }: { blocked:
         {hits && (
           <Panel title={`Resultados${hits.length ? ` · ${hits.length}` : ""}`} icon="spark">
             <div aria-live="polite">
-              {hits.length === 0 ? <EmptyState icon="spark" title="Nada encontrado" text="Tente outras palavras. A busca também procura pelo significado." /> : (
-                <div className="rows">
-                  {hits.map((h) => (
-                    <div className="row-i mem-hit" key={`${h.kind}-${h.id}`}>
-                      <div className="grow">
-                        <span className={`kind ${h.kind}`}>{KIND[h.kind]}{h.semantic ? " · por significado" : ""}</span>
-                        <span className="t wrap-t">{h.text}</span>
-                        <span className="s">{h.sub}</span>
-                      </div>
-                      {h.conversationId && <button className="btn btn-sm" onClick={() => onOpenConversation(h.conversationId!)}>Abrir</button>}
+              {hits.length === 0 ? <EmptyState icon="spark" title="Nada encontrado" text="Tente outras palavras. A busca também procura pelo assunto." /> : GRUPOS.map((g) => {
+                const list = hits.filter((h) => h.kind === g.kind);
+                if (!list.length) return null;
+                return (
+                  <section key={g.kind} className="mem-area" aria-label={g.titulo}>
+                    <h3 className="tl-group-head"><span>{g.titulo}</span><span className="tl-count">{list.length}</span></h3>
+                    <div className="rows">
+                      {list.map((h) => (
+                        <div className="row-i mem-hit" key={`${h.kind}-${h.id}`}>
+                          <div className="grow">
+                            <span className={`kind ${h.kind}`}>{KIND[h.kind]}{h.semantic ? " · por assunto" : ""}</span>
+                            <span className="t wrap-t">{h.text}</span>
+                            <span className="s">{h.sub}</span>
+                          </div>
+                          {h.conversationId ? <button className="btn btn-sm" onClick={() => onOpenConversation(h.conversationId!)}>Abrir conversa</button>
+                            : h.kind === "memoria" ? <button className="btn btn-sm" onClick={() => verMemoria(h.id)}>Ver</button> : null}
+                        </div>
+                      ))}
                     </div>
-                  ))}
-                </div>
-              )}
+                  </section>
+                );
+              })}
             </div>
           </Panel>
         )}
@@ -120,7 +150,7 @@ export function MemoryPage({ blocked, onChange, onOpenConversation }: { blocked:
               ) : (
                 <div className="rows">
                   {pending.map((m) => (
-                    <div className="mem-item" key={m.id}>
+                    <div className="mem-item" key={m.id} id={`mem-${m.id}`}>
                       <p className="mem-text">{m.content}</p>
                       <span className="mem-meta">{m.area} · origem: {m.origin}</span>
                       {hit(m.content) && <p className="mem-warn" role="note">Contém o termo bloqueado “{hit(m.content)}”. Não pode ser aprovada.</p>}
@@ -142,7 +172,7 @@ export function MemoryPage({ blocked, onChange, onOpenConversation }: { blocked:
                   <h3 className="tl-group-head"><span>{a}</span><span className="tl-count">{list.length}</span></h3>
                   <div className="rows">
                     {list.map((m) => (
-                      <div className="row-i" key={m.id}>
+                      <div className="row-i" key={m.id} id={`mem-${m.id}`}>
                         <div className="grow"><span className="t wrap-t">{m.content}</span><span className="s">origem: {m.origin}</span></div>
                         <button className="btn btn-sm btn-quiet" onClick={() => act(() => db.from("memories").delete().eq("id", m.id))}>Esquecer</button>
                       </div>

@@ -2,7 +2,7 @@
 // nada inventado. Mês = mês de Brasília (UTC-3, sem horário de verão desde 2019).
 import { z } from "zod";
 
-export const TIPOS = ["chat", "summary", "import", "transcribe", "speech"] as const;
+export const TIPOS = ["chat", "summary", "import", "transcribe", "speech", "embed"] as const;
 export type Tipo = (typeof TIPOS)[number];
 
 export const ROTULO_TIPO: Record<Tipo, string> = {
@@ -11,6 +11,7 @@ export const ROTULO_TIPO: Record<Tipo, string> = {
   import: "Importação",
   transcribe: "Transcrição",
   speech: "Voz natural",
+  embed: "Busca por significado",
 };
 
 /** Linha de usage_events (só as colunas que a tela usa). Para transcribe, input_tokens = segundos de áudio. */
@@ -212,6 +213,7 @@ export function quantidade(r: ResumoTipo): string {
     case "summary": return p("resumo", "resumos");
     case "import": return p("importação", "importações");
     case "speech": return p("fala", "falas");
+    case "embed": return p("busca ou indexação", "buscas ou indexações");
   }
 }
 

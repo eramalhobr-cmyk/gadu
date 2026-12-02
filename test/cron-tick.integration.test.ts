@@ -47,7 +47,19 @@ function from(table: string) {
   });
   return p;
 }
-mock.module(src("lib/supabase/admin.ts"), { namedExports: { supabaseAdmin: () => ({ from, rpc: async (name: string) => (name === "index_backlog" ? { data: rpcRows, error: null } : { data: 0, error: null }) }) } });
+// Busca por significado: a indexação reserva 'embed' no orçamento (por pessoa) e lê a fila de mensagens.
+let reservedFor: string[] = [];
+let msgRows: { user_id: string; ref_id: number; conversation_id: number; role: string; content: string }[] = [];
+let advanced: { p_user: string; p_last: number }[] = [];
+async function rpc(name: string, args?: Record<string, unknown>) {
+  if (name === "index_backlog") return { data: rpcRows, error: null };
+  if (name === "index_backlog_messages") return { data: msgRows, error: null };
+  if (name === "index_messages_advance") { advanced.push(args as { p_user: string; p_last: number }); return { data: null, error: null }; }
+  if (name === "server_reserve_ai_budget") { reservedFor.push(String(args?.p_user)); return { data: { allowed: true, reservation_id: "00000000-0000-4000-8000-000000000001", amount: 0.01 }, error: null }; }
+  if (name === "server_settle_ai_budget") return { data: { ok: true }, error: null };
+  return { data: 0, error: null };
+}
+mock.module(src("lib/supabase/admin.ts"), { namedExports: { supabaseAdmin: () => ({ from, rpc }) } });
 mock.module(src("lib/push.ts"), { namedExports: { pushConfigured: () => true, sendPush: async () => ({ sent: 1, gone: [] }) } });
 mock.module(src("lib/google.ts"), { namedExports: { accessToken: async (_db: unknown, id: string) => { googleFor.push(id); return "t"; }, events: async () => [], inbox: async () => [] } });
 mock.module(src("lib/embeddings.ts"), { namedExports: { embeddingsAvailable: () => true, embed: async (xs: string[]) => xs.map(() => [0]), toVector: () => "[0]" } });
@@ -87,6 +99,24 @@ test("lembretes, briefing, revisão da noite e indexação ignoram quem está bl
 
   // Indexação: nada do bloqueado vai para o índice.
   assert.deepEqual(upserts.map((u) => u.user_id), [ACTIVE]);
+  assert.ok(!reservedFor.includes(BLOCKED), "sem reserva de orçamento para bloqueado");
+  assert.ok(reservedFor.includes(ACTIVE), "a indexação passa pelo orçamento ('embed')");
+});
+
+test("mensagens das conversas: indexa só de quem está ativo, pula dado sensível e avança o cursor", async () => {
+  upserts = []; advanced = []; reservedFor = []; rpcRows = [];
+  msgRows = [
+    { user_id: ACTIVE, ref_id: 10, conversation_id: 1, role: "user", content: "Combinei a reunião sintética da escola para sexta" },
+    { user_id: ACTIVE, ref_id: 11, conversation_id: 1, role: "user", content: "meu cpf é 529.982.247-25" },
+    { user_id: BLOCKED, ref_id: 12, conversation_id: 2, role: "user", content: "mensagem de quem está bloqueado" },
+  ];
+  const res = await tick();
+  assert.equal(res.status, 200);
+  const msgs = upserts.filter((u) => (u as { kind?: string }).kind === "message") as unknown as { user_id: string; ref_id: number; content: string }[];
+  assert.deepEqual(msgs.map((m) => m.ref_id), [10], "só a mensagem não sensível da pessoa ativa");
+  assert.ok(msgs[0].content.startsWith("Você: "));
+  assert.deepEqual(advanced, [{ p_user: ACTIVE, p_last: 11 }], "cursor avança também sobre a mensagem pulada");
+  msgRows = [];
 });
 
 test("sem conseguir saber quem está bloqueado, não processa ninguém às cegas", async () => {
