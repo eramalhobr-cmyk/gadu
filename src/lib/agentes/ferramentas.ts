@@ -28,7 +28,7 @@ export function ferramentaDaAcao(tipo: AcaoProposta["tipo"]): Ferramenta | null 
   if (tipo.startsWith("lembrete_")) return "lembretes";
   if (tipo.startsWith("evento_")) return "agenda";
   if (tipo.startsWith("memoria_")) return "memoria";
-  if (tipo.startsWith("conta_") || tipo.startsWith("gasto_") || tipo === "receita_principal" || tipo === "teto_definir" || tipo === "salario_simular" || tipo.startsWith("invest_")) return "financas";
+  if (tipo.startsWith("conta_") || tipo.startsWith("gasto_") || tipo === "receita_principal" || tipo === "teto_definir" || tipo.startsWith("regra_") || tipo === "salario_simular" || tipo.startsWith("invest_")) return "financas";
   if (tipo === "nova_conversa" || tipo === "conversa_abrir" || tipo === "guia" || tipo === "navegar" || tipo === "peca3d_abrir") return null;
   return "acoes"; // agente_criar/editar, ajuste, percepcao: só com "Propor ações"
 }

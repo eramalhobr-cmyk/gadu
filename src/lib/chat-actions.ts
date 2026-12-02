@@ -13,9 +13,12 @@ import { SALARIO_ANO, type Salario } from "./finance/salario.ts";
 import { resumoSalario } from "./finance/salario-texto.ts";
 import { totalFixos } from "./finance/fixos.ts";
 import { hojeSP } from "./finance/datas.ts";
+import { termoExibicao } from "./finance/regras.ts";
 import { confirmQuestion, spokenDay, spokenMoney, spokenTime, type ConfirmItem } from "./voice-confirm.ts";
 
-export type GastoDraft = { valor: number; categoria: string; descricao: string; meio: Meio; data: string };
+export type GastoDraft = { valor: number; categoria: string; descricao: string; meio: Meio; data: string; /** Categoria veio de uma regra da pessoa ("Uber → Transporte"): mostrado de forma discreta no cartão. */ regra?: string };
+/** "Sempre classificar uber como Transporte?": oferecida depois de confirmar ou corrigir a categoria de um gasto. */
+export type SugestaoRegra = { termo: string; categoria: string };
 export type EventDraft = { title: string; start: string; end: string; location: string | null; recurrence?: Recurrence };
 
 export type ChatAction =
@@ -69,11 +72,11 @@ export type ChatAction =
   /** Contas fixas lançadas no mês (em aberto), com o último valor de cada uma. Desfazer tira do mês só as que este cartão lançou. */
   | { kind: "fixos_lancar"; ano: number; mes: number; itens: { itemId: string; nome: string; valor: number }[]; jaLancados: number }
   /** Gasto "a confirmar": tira a marca da descrição e, se dita, troca a categoria. */
-  | { kind: "gasto_confirmar"; id: string; valor: number; data: string; descricao: string; descricaoAntes: string; categoria: string; categoriaAntes: string }
+  | { kind: "gasto_confirmar"; id: string; valor: number; data: string; descricao: string; descricaoAntes: string; categoria: string; categoriaAntes: string; sugestaoRegra?: SugestaoRegra }
   | { kind: "conta_desmarcar"; itemId: string; nome: string; valor: number; ano: number; mes: number }
   | { kind: "conta_valor"; itemId: string; nome: string; antes: number; valor: number; escopo: "mes" | "proximos"; ano: number; mes: number }
   | { kind: "gasto_apagar"; id: string; valor: number; categoria: string; descricao: string; data: string }
-  | { kind: "gasto_editar"; id: string; atual: { valor: number; categoria: string; descricao: string; data: string }; mudancas: GastoMudancas }
+  | { kind: "gasto_editar"; id: string; atual: { valor: number; categoria: string; descricao: string; data: string }; mudancas: GastoMudancas; sugestaoRegra?: SugestaoRegra }
   | { kind: "evento_editar"; eventId: string; title: string; start: string; end: string; mudancas: { title?: string; start?: string; end?: string; location?: string } }
   | { kind: "evento_apagar"; eventId: string; title: string; start: string; end: string }
   | { kind: "memoria_aprovar"; ids: number[]; texto: string }
@@ -85,6 +88,8 @@ export type ChatAction =
   | { kind: "peca3d_ajustar"; id: string; titulo: string; quando: string; pedido: string }
   | { kind: "peca3d_criar"; pedido: string }
   | { kind: "teto"; categoria: string; valor: number | null; anterior: number | null }
+  /** Regra de classificação: criar (anterior = categoria que a regra tinha, ou null) ou remover. Desfazer volta como estava. */
+  | { kind: "regra"; termo: string; categoria: string; anterior: string | null; remover: boolean }
   /** Resposta a uma percepção de hoje, achada no SERVIDOR (só as que ainda não foram respondidas). Aceitar faz a ação do tipo. */
   | { kind: "percepcao"; tipo: "conflito" | "livre" | "atrasadas" | "email" | "cheio"; decisao: "aceita" | "ignorada"; texto: string; rotulo: string | null; ref?: { inicio?: string; fim?: string; from?: string; subject?: string } }
   | { kind: "nova_conversa" }
@@ -225,7 +230,7 @@ export function describe(a: ChatAction, now = new Date()): ActionView {
       return {
         icon: "coin", proposed: "Gasto para confirmar", done: "Gasto lançado", undone: "Descartado",
         title: `${formatBRL(a.g.valor)} · ${a.g.categoria}`,
-        detail: `${d}/${m} · ${MEIO_LABEL[a.g.meio]}${a.g.descricao ? ` · ${a.g.descricao}` : ""}`,
+        detail: `${d}/${m} · ${MEIO_LABEL[a.g.meio]}${a.g.descricao ? ` · ${a.g.descricao}` : ""}${a.g.regra ? ` · categoria pela regra "${a.g.regra}"` : ""}`,
         confirm: "Lançar", busy: "Lançando…", applied: false, open: { label: "Ver no Financeiro", view: "financeiro" },
       };
     }
@@ -367,6 +372,12 @@ export function describe(a: ChatAction, now = new Date()): ActionView {
       return a.valor === null
         ? { icon: "coin", proposed: "Tirar o teto?", done: "Teto removido", undone: "Descartado", title: a.categoria, detail: a.anterior !== null ? `Hoje o teto é ${formatBRL(a.anterior)} por mês` : "Sem teto definido", confirm: "Tirar teto", busy: "Salvando…", applied: false, open: { label: "Ver no Financeiro", view: "financeiro" } }
         : { icon: "coin", proposed: a.anterior !== null ? "Mudar o teto?" : "Teto novo para confirmar", done: "Teto salvo", undone: "Descartado", title: a.categoria, detail: `${formatBRL(a.valor)} por mês${a.anterior !== null ? ` (antes ${formatBRL(a.anterior)})` : ""} · aviso em 80% e 100%`, confirm: "Salvar teto", busy: "Salvando…", applied: false, open: { label: "Ver no Financeiro", view: "financeiro" } };
+    case "regra": {
+      const nome = `${termoExibicao(a.termo)} → ${a.categoria}`;
+      return a.remover
+        ? { icon: "coin", proposed: "Remover a regra?", done: "Regra removida", undone: "Descartado", title: nome, detail: `Os próximos gastos com "${a.termo}" voltam a ser classificados normalmente`, confirm: "Remover regra", busy: "Salvando…", applied: false, open: { label: "Ver no Financeiro", view: "financeiro" } }
+        : { icon: "coin", proposed: a.anterior ? "Mudar a regra?" : "Regra nova para confirmar", done: "Regra salva", undone: "Descartado", title: nome, detail: `Os próximos gastos com "${a.termo}" entram em ${a.categoria}${a.anterior ? ` (antes ${a.anterior})` : ""}`, confirm: "Salvar regra", busy: "Salvando…", applied: false, open: { label: "Ver no Financeiro", view: "financeiro" } };
+    }
     case "percepcao":
       return a.decisao === "ignorada"
         ? { icon: "bell", proposed: "Ignorar este aviso hoje?", done: "Aviso ignorado hoje", undone: "Descartado", title: a.texto, detail: "Ele não volta hoje; amanhã o GaDu olha de novo", confirm: "Ignorar", busy: "Salvando…", applied: false }
@@ -501,6 +512,7 @@ export function actionQuestion(a: ChatAction, now = new Date()): string {
     case "memoria_esquecer": return `Esqueço isto: ${a.texto}? Não dá para desfazer.`;
     case "nova_conversa": return "Começo uma conversa nova?";
     case "percepcao": return a.decisao === "ignorada" ? `Ignoro hoje o aviso: ${a.texto}` : `${PERCEPCAO_PERGUNTA[a.tipo]}`;
+    case "regra": return a.remover ? `Removo a regra de ${a.termo}?` : `Sempre classifico ${a.termo} como ${a.categoria}?`;
     case "teto": return a.valor === null ? `Tiro o teto de ${a.categoria}?` : `Ponho um teto de ${spokenMoney(a.valor)} por mês para ${a.categoria}?`;
     case "peca3d_abrir": return `Abro a peça ${a.titulo} no 3D?`;
     case "peca3d_criar": return `Crio no 3D: ${resumo(a.pedido, 120)}?`;

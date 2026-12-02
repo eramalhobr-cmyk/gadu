@@ -21,6 +21,7 @@ import { GASTO_COLS, ITEM_COLS as ITEM_COLS_FIN, MES_COLS, loadMes, toGasto, toI
 import { proporFixos, ultimoValor, type FixoProposto } from "./finance/fixos.ts";
 import { nomeMes } from "./finance/mes-texto.ts";
 import { pendentesAConfirmar, semMarca } from "./finance/a-confirmar.ts";
+import { MAX_REGRAS, rotuloRegra, sugestaoRegra, type Regra } from "./finance/regras.ts";
 import type { Gasto } from "./finance/types.ts";
 import type { Agregacao, Medicao } from "./goals/types.ts";
 import { planejarAgenda } from "./goals/agenda.ts";
@@ -32,7 +33,7 @@ type GoalRow = { id: string; titulo: string; medicao: Medicao; unidade: string |
 export type CalendarLookup = (from: Date, to: Date) => Promise<CalEvent[]>;
 /** E-mails não lidos da própria pessoa (token só no servidor), para as percepções. */
 export type InboxLookup = () => Promise<{ from: string; subject: string; snippet: string; date: string; important: boolean }[]>;
-type Opts = { /** Minha lista (Investimentos): interruptor e busca do papel no provedor. */ investLista?: boolean; buscarAtivo?: (q: string) => Promise<AtivoLista | null>; listaCompras?: boolean; agendaFilhos?: boolean; goals: boolean; finance: boolean; modeling3d?: boolean; calendar?: CalendarLookup; inbox?: InboxLookup; now?: number; blocked?: (text: string) => boolean };
+type Opts = { /** FINANCE_REGRAS_ENABLED: regras de classificação (fin_regras). */ regras?: boolean; /** Minha lista (Investimentos): interruptor e busca do papel no provedor. */ investLista?: boolean; buscarAtivo?: (q: string) => Promise<AtivoLista | null>; listaCompras?: boolean; agendaFilhos?: boolean; goals: boolean; finance: boolean; modeling3d?: boolean; calendar?: CalendarLookup; inbox?: InboxLookup; now?: number; blocked?: (text: string) => boolean };
 
 /** Área do agente: só as da lista de Agentes (como na tela); outra coisa vira nulo. */
 function areaDe(v: string | null): string | null {
@@ -105,6 +106,21 @@ export async function resolveAcoes(db: SessionDb, userId: string, acoes: AcaoPro
       cache.gastos = r.error ? [] : (r.data as Record<string, unknown>[]).map(toGasto);
     }
     return cache.gastos;
+  };
+  // Regras de classificação da pessoa. null = desligadas ou ilegíveis (tabela ainda não criada): nada é proposto nem sugerido.
+  let regrasCache: Regra[] | null | undefined;
+  const regras = async (): Promise<Regra[] | null> => {
+    if (regrasCache !== undefined) return regrasCache;
+    if (!opts.regras) return (regrasCache = null);
+    const r = await db.from("fin_regras").select("id, termo, categoria").eq("user_id", userId).limit(MAX_REGRAS);
+    regrasCache = r.error || !Array.isArray(r.data) ? null : (r.data as Regra[]);
+    return regrasCache;
+  };
+  /** "Sempre classificar 'X' como Y?" depois de confirmar ou corrigir a categoria (só com as regras ligadas e legíveis). */
+  const sugerir = async (descricao: string, categoria: string) => {
+    const lista = await regras();
+    const s = lista ? sugestaoRegra(lista, descricao, categoria) : null;
+    return s && !blocked(s.termo) && !blocked(s.categoria) ? { sugestaoRegra: s } : {};
   };
   const eventos = async () => {
     if (!cache.eventos) {
@@ -469,7 +485,7 @@ export async function resolveAcoes(db: SessionDb, userId: string, acoes: AcaoPro
           const g = varios ? null : a.gasto ? matchByName(pend, (x) => `${semMarca(x.descricao)} ${x.categoria}`, a.gasto) : pend.length === 1 ? pend[0] : null;
           if (!g) { misses.push(pend.length > 1 && !a.gasto ? `Há ${pend.length} gastos a confirmar. Diga qual (a descrição ou o valor).` : `Não achei o gasto "${a.gasto}" entre os a confirmar.`); break; }
           const categoria = a.categoria ?? g.categoria;
-          actions.push({ kind: "gasto_confirmar", id: g.id, valor: g.valor, data: isoDia({ ano: g.ano, mes: g.mes, dia: g.dia }), descricao: semMarca(g.descricao), descricaoAntes: g.descricao, categoria, categoriaAntes: g.categoria });
+          actions.push({ kind: "gasto_confirmar", id: g.id, valor: g.valor, data: isoDia({ ano: g.ano, mes: g.mes, dia: g.dia }), descricao: semMarca(g.descricao), descricaoAntes: g.descricao, categoria, categoriaAntes: g.categoria, ...(await sugerir(g.descricao, categoria)) });
           break;
         }
         case "gasto_apagar": {
@@ -491,7 +507,8 @@ export async function resolveAcoes(db: SessionDb, userId: string, acoes: AcaoPro
           const atual = isoDia({ ano: g.ano, mes: g.mes, dia: g.dia });
           if (a.data && a.data !== atual) mudancas.data = a.data;
           if (!Object.keys(mudancas).length) { misses.push("O gasto já está assim. Nada para mudar."); break; }
-          actions.push({ kind: "gasto_editar", id: g.id, atual: { valor: g.valor, categoria: g.categoria, descricao: g.descricao, data: atual }, mudancas });
+          const sug = mudancas.categoria ? await sugerir(mudancas.descricao ?? g.descricao, mudancas.categoria) : {};
+          actions.push({ kind: "gasto_editar", id: g.id, atual: { valor: g.valor, categoria: g.categoria, descricao: g.descricao, data: atual }, mudancas, ...sug });
           break;
         }
         case "evento_editar": case "evento_apagar": {
@@ -606,6 +623,23 @@ export async function resolveAcoes(db: SessionDb, userId: string, acoes: AcaoPro
           const atual = !r.error && Array.isArray(r.data) && r.data[0] ? Number((r.data[0] as { valor: unknown }).valor) : null;
           if (a.valor === null && atual === null) { misses.push(`${categoria} não tem teto.`); break; }
           actions.push({ kind: "teto", categoria, valor: a.valor, anterior: atual });
+          break;
+        }
+        case "regra_criar": case "regra_remover": {
+          if (!opts.finance || !opts.regras) break;
+          if (blocked(a.termo) || (a.tipo === "regra_criar" && blocked(a.categoria))) { misses.push("Esse termo está bloqueado pela regra de privacidade. Não guardei a regra."); break; }
+          const lista = await regras();
+          if (!lista) { misses.push("As regras de classificação não estão disponíveis agora."); break; }
+          const atual = lista.find((r) => r.termo === a.termo) ?? null;
+          if (a.tipo === "regra_remover") {
+            if (!atual) { misses.push(`Não achei a regra de "${a.termo}".`); break; }
+            actions.push({ kind: "regra", termo: atual.termo, categoria: atual.categoria, anterior: atual.categoria, remover: true });
+            break;
+          }
+          const categoria = nomeCategoria(a.categoria);
+          if (atual?.categoria === categoria) { misses.push(`A regra "${rotuloRegra(atual)}" já existe.`); break; }
+          if (!atual && lista.length >= MAX_REGRAS) { misses.push(`Você chegou ao limite de ${MAX_REGRAS} regras. Remova uma no Financeiro para criar outra.`); break; }
+          actions.push({ kind: "regra", termo: a.termo, categoria, anterior: atual?.categoria ?? null, remover: false });
           break;
         }
         case "nova_conversa":

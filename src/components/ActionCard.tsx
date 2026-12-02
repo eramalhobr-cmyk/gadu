@@ -8,6 +8,7 @@ import type { ViewId } from "@/lib/modules";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { applyTextSize } from "@/lib/text-size";
 import { CardFrame } from "./ConfirmCard";
+import { RegraSugestao } from "./RegraSugestao";
 import { Icon } from "./ui";
 import { AJUSTE_3D_KEY, CRIAR_3D_KEY } from "@/lib/3d/ajuste-voz";
 import { desfazerInvestLista, executarInvestLista } from "@/lib/investimentos/lista-cliente";
@@ -132,6 +133,10 @@ async function capture(a: ChatAction): Promise<Prep | null> {
           return { ok: true };
         };
       };
+      // Regra de classificação: criar volta a categoria anterior (ou apaga); remover cria de novo.
+      case "regra": return () => () => backApi(!a.remover && a.anterior === null
+        ? fetch(`/api/finance/regras?termo=${encodeURIComponent(a.termo)}`, { method: "DELETE" })
+        : put("/api/finance/regras", { termo: a.termo, categoria: a.remover ? a.categoria : a.anterior }));
       case "gasto_confirmar": return () => () => backApi(patch(`/api/finance/gastos/${a.id}`, { categoria: a.categoriaAntes, descricao: a.descricaoAntes }));
       case "conta_desmarcar": return () => () => backApi(put(`/api/finance/itens/${a.itemId}/mes`, { ano: a.ano, mes: a.mes, pago: true }));
       case "salario": return a.salvar ? (() => { const s = a.salvar; return () => () => backApi(put(`/api/finance/itens/${s.itemId}/mes`, { ano: s.ano, mes: s.mes, valor: s.antes ?? 0, escopo: "mes" })); })() : null;
@@ -381,6 +386,9 @@ async function execute(a: ChatAction): Promise<Result> {
       }
       return { ok: true, id: JSON.stringify(feitos) };
     }
+    if (a.kind === "regra") return api(a.remover
+      ? await fetch(`/api/finance/regras?termo=${encodeURIComponent(a.termo)}`, { method: "DELETE" })
+      : await put("/api/finance/regras", { termo: a.termo, categoria: a.categoria }), "Não consegui salvar a regra.");
     if (a.kind === "gasto_confirmar") return api(await patch(`/api/finance/gastos/${a.id}`, { categoria: a.categoria, descricao: a.descricao }), "Não consegui confirmar o gasto.");
     if (a.kind === "conta_desmarcar") return api(await fetch(`/api/finance/itens/${a.itemId}/mes`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ ano: a.ano, mes: a.mes, pago: false }) }), "Não consegui desmarcar a conta.");
     if (a.kind === "salario" && a.salvar) return api(await fetch(`/api/finance/itens/${a.salvar.itemId}/mes`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ ano: a.salvar.ano, mes: a.salvar.mes, valor: a.calc.liquido, escopo: "mes" }) }), "Não consegui salvar o salário.");
@@ -465,6 +473,7 @@ export function ActionCard({ a, st, onConfirm, onDiscard, onUndo, onOpen }: { a:
       {state === "created" && link && <a className="evc-link" href={link} target="_blank" rel="noopener noreferrer">Abrir no Google Agenda<Icon name="chevron" size={14} /></a>}
       {state === "created" && !link && v.open && onOpen && <button className="evc-link link-btn" onClick={() => onOpen(v.open!.view)}>{v.open.label}<Icon name="chevron" size={14} /></button>}
       {msg && state === "error" && <span className="evc-err" role="alert">{msg}</span>}
+      {state === "created" && !undone && (a.kind === "gasto_confirmar" || a.kind === "gasto_editar") && a.sugestaoRegra && <RegraSugestao regra={a.sugestaoRegra} />}
     </CardFrame>
   );
 }

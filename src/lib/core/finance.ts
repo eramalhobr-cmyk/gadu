@@ -157,6 +157,7 @@ export function financeProposalRules(todayIso: string): string {
   return "\n\nLançamento de gasto (Finanças): a pessoa quer registrar um gasto. Você NÃO grava: coloque no bloco de controle "
     + `"gastos":[{"valor":45.00,"categoria":"Mercado","descricao":"curta, sem dados sensíveis","meio":"pix","data":"AAAA-MM-DD"}] e diga em uma frase "Preparei o lançamento, confira e toque em Lançar". `
     + "Categorias: Mercado, Restaurantes, Combustível, Carro, Farmácia e saúde, Cuidados pessoais, Transporte, Casa, Filhos, Presentes, Vestuário, Lazer, Loteria, Trabalho, Compras, Outros (na dúvida, Outros). Se não der para saber a categoria (lugar desconhecido), use \"categoria\":\"Outros\" e \"duvida\":true: o gasto entra marcado como \"a confirmar\" e a pessoa confirma depois. "
+    + "Na descricao, ponha o nome do lugar ou do serviço como a pessoa disse (ex.: Uber, iFood, padaria): as regras de classificação da pessoa usam esse nome. "
     + `Meio: debito, pix, credito ou reserva (sem indicação: debito). "data" só se a pessoa disser outro dia (hoje é ${todayIso}); sem data, omita. `
     + "Se faltar o valor, pergunte e deixe a lista vazia. Um item por gasto, no máximo 5.";
 }
