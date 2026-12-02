@@ -1225,7 +1225,7 @@ describe("app com login", () => {
     await p.getByText("Sempre classificar “Padaria” como Mercado?").waitFor();
     assert.deepEqual(escritas[0].body, { descricao: "Padaria de teste" });
     await p.getByRole("button", { name: "Sim, sempre" }).click();
-    await p.getByText("Regra salva: Padaria → Mercado.").waitFor();
+    await p.getByText("Regra salva: Padaria entra em Mercado.").waitFor();
     assert.equal(escritas[1].metodo, "PUT");
     assert.deepEqual(escritas[1].body, { termo: "padaria", categoria: "Mercado" });
     // Remover uma regra da lista.

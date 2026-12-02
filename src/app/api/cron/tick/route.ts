@@ -132,7 +132,7 @@ async function evenings(db: Db) {
       db.from("tasks").select("id", { count: "exact", head: true }).eq("user_id", userId).eq("status", "done").gte("done_at", since),
       db.from("tasks").select("id", { count: "exact", head: true }).eq("user_id", userId).eq("status", "open").lte("due_date", now.day),
     ]);
-    const body = `${done ?? 0} ${done === 1 ? "tarefa concluída" : "tarefas concluídas"} hoje.${pending ? ` ${pending} ${pending === 1 ? "ficou pendente" : "ficaram pendentes"}: toque para passar para amanhã.` : " Nada pendente para hoje. Bom descanso!"}`;
+    const body = `${done ?? 0} ${done === 1 ? "tarefa concluída" : "tarefas concluídas"} hoje.${pending ? ` ${pending} ${pending === 1 ? "ficou pendente" : "ficaram pendentes"}: toque para passar para amanhã.` : " Nada pendente para hoje. Bom descanso."}`;
     sent += await push(db, userId, { title: "Revisão do dia", body, url: "/app?start=review", tag: `revisao-${now.day}` });
   }
   return sent;

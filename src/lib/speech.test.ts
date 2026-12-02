@@ -367,3 +367,15 @@ test("announceNatural: texto longo (acima do limite de uma chamada) também usa 
   assert.equal(spoken.length, 0);
   s.cancel();
 });
+
+test("fala sem muletas: tira abertura vazia e 'é importante notar que', troca travessão por vírgula", () => {
+  assert.equal(speakable("Ótima pergunta! Você tem 2 tarefas hoje."), "Você tem 2 tarefas hoje.");
+  assert.equal(speakable("Boa pergunta. Seu saldo é positivo."), "Seu saldo é positivo.");
+  assert.equal(speakable("Claro, vou criar a tarefa."), "Claro, vou criar a tarefa.");
+  assert.equal(speakable("É importante notar que o boleto vence amanhã."), "O boleto vence amanhã.");
+  assert.equal(speakable("Pague hoje. Vale lembrar que a multa é de 2%."), "Pague hoje. A multa é de 2 por cento.");
+  assert.equal(speakable("Reunião às 10h — leve o relatório."), "Reunião às 10h, leve o relatório.");
+  assert.equal(speakable("Ótima pergunta!"), "Ótima pergunta!");
+  const longo = "Ótima pergunta! " + "Frase curta. ".repeat(5);
+  assert.equal(speakable(speakable(longo)), speakable(longo));
+});
