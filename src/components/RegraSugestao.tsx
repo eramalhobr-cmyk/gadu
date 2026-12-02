@@ -31,7 +31,7 @@ export function RegraSugestao({ regra, onSalva, onFechar }: { regra: Regra; onSa
   const [st, setSt] = useState<"pergunta" | "salvando" | "salva" | "fechada">("pergunta");
   const [erro, setErro] = useState("");
   if (st === "fechada") return null;
-  if (st === "salva") return <p className="muted small regra-sug" role="status">Regra salva: {termoExibicao(regra.termo)} → {regra.categoria}.</p>;
+  if (st === "salva") return <p className="muted small regra-sug" role="status">Regra salva: {termoExibicao(regra.termo)} entra em {regra.categoria}.</p>;
   async function sim() {
     setSt("salvando"); setErro("");
     const r = await salvarRegra(regra);

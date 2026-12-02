@@ -444,7 +444,7 @@ function ReviewCard({ onDone }: { onDone: () => void }) {
     <section className="card review">
       <h2>Revisão do dia</h2>
       {items === null ? <p className="muted">Carregando…</p> : items.length === 0 ? (
-        <p className="m0">Tudo em dia. Bom descanso!</p>
+        <p className="m0">Tudo em dia. Bom descanso.</p>
       ) : (
         <>
           {items.map((t) => (

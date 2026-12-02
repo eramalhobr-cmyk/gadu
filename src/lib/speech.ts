@@ -95,9 +95,21 @@ export function stripSourceTags(text: string): string {
     .replace(/[ \t]{2,}/g, " ");
 }
 
-/** Prepara o texto para soar como fala: tira etiquetas de origem, marcação, links e emojis; troca símbolos por palavras. */
+/** Elogios vazios na abertura e muletas que não dizem nada quando faladas (regras de escrita do unslop, adaptadas para pt-BR).
+ * "Claro, já vejo" fica: soa natural na conversa. A abertura só sai quando vem seguida de pontuação e de mais texto. */
+const ABERTURA_VAZIA = /^(?:(?:ótima|boa|excelente|que) pergunta(?: interessante)?)\s*[!.,]+\s+(?=\S)/i;
+const MULETA = /(?<!\p{L})(?:é importante (?:notar|lembrar|destacar|observar|ressaltar)|vale (?:a pena )?(?:lembrar|notar|destacar|ressaltar)) que\s+/giu;
+
+/** Tira as muletas do começo e do meio, e devolve a maiúscula ao início da frase que sobrou. */
+function semMuletas(text: string): string {
+  const t = text.trimStart().replace(ABERTURA_VAZIA, "").replace(MULETA, "");
+  return t.replace(/(^|[.!?]\s+)(\p{Ll})/gu, (m, a: string, b: string) => (a === "" && t === text.trimStart() ? m : a + b.toUpperCase()));
+}
+
+/** Prepara o texto para soar como fala: tira etiquetas de origem, marcação, links, emojis e muletas; troca símbolos por palavras. */
 export function speakable(text: string): string {
-  return stripSourceTags(text)
+  return semMuletas(stripSourceTags(text))
+    .replace(/\s*[—–]\s*(?=\S)/g, ", ")
     .replace(/\bGaDu\b/g, "Gadu")
     .replace(/https?:\/\/\S+/g, " link ")
     .replace(/[\p{Extended_Pictographic}\u{FE0F}]/gu, " ")
