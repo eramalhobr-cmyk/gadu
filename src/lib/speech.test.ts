@@ -253,3 +253,117 @@ test("announce fala frases do app sem limite e avisa o fim", () => {
   assert.equal(idle, 1);
   s.cancel();
 });
+
+// Voz natural por frase (fluidez): tocador de áudio simulado. Cada play() termina sozinho logo depois.
+type FakeAudio = { src: string; playbackRate: number; defaultPlaybackRate: number; onended: (() => void) | null; onerror: (() => void) | null; play: () => Promise<void>; pause: () => void };
+const tocados: string[] = [];
+let recusar = false;
+function instalarAudio() {
+  g.Audio = class implements FakeAudio {
+    src = ""; playbackRate = 1; defaultPlaybackRate = 1; onended: (() => void) | null = null; onerror: (() => void) | null = null;
+    play() { if (recusar) return Promise.reject(new Error("NotAllowedError")); tocados.push(this.src); setTimeout(() => this.onended?.(), 5); return Promise.resolve(); }
+    pause() {}
+  };
+  let n = 0;
+  const urls = new Map<string, Blob>();
+  (URL as unknown as { createObjectURL: (b: Blob) => string }).createObjectURL = (b: Blob) => { const u = `blob:${++n}`; urls.set(u, b); return u; };
+  (URL as unknown as { revokeObjectURL: (u: string) => void }).revokeObjectURL = () => {};
+  return urls;
+}
+const esperar = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+test("voz natural: a 1ª frase vai para a síntese enquanto o resto ainda chega", async () => {
+  instalarAudio();
+  tocados.length = 0;
+  const pedidos: string[] = [];
+  const s = new Speaker(async (t) => { pedidos.push(t); return new Blob([t]); });
+  s.natural = true;
+  let idle = 0, start = 0;
+  s.onIdle = () => idle++;
+  s.onStart = () => start++;
+  s.push("Claro, já vejo a sua agenda de amanhã. ");
+  assert.deepEqual(pedidos, ["Claro, já vejo a sua agenda de amanhã."], "não espera a resposta inteira");
+  s.push("Você tem duas reuniões");
+  assert.equal(pedidos.length, 1, "frase incompleta espera");
+  s.push(" de manhã.");
+  s.flush();
+  await esperar(60);
+  assert.equal(pedidos.join(" "), "Claro, já vejo a sua agenda de amanhã. Você tem duas reuniões de manhã.");
+  assert.equal(tocados.length, 2);
+  assert.equal(start, 1);
+  assert.equal(idle, 1, "terminou uma vez, depois do último trecho");
+  assert.equal(spoken.length, 0, "não usou a voz do aparelho");
+});
+
+test("voz natural: 1ª frase curta demais espera a próxima (sem silêncio entre trechos)", () => {
+  instalarAudio();
+  const pedidos: string[] = [];
+  const s = new Speaker(async (t) => { pedidos.push(t); return new Blob([t]); });
+  s.natural = true;
+  s.push("Claro. ");
+  assert.equal(pedidos.length, 0);
+  s.push("Amanhã você tem duas reuniões. ");
+  assert.deepEqual(pedidos, ["Claro. Amanhã você tem duas reuniões."]);
+  s.cancel();
+});
+
+test("voz natural: se a síntese falhar, a mesma resposta segue pela voz do aparelho", async () => {
+  instalarAudio();
+  const s = new Speaker(async () => { throw new Error("502"); });
+  s.natural = true;
+  let idle = 0;
+  s.onIdle = () => idle++;
+  s.push("Primeira frase da resposta, bem completa. Segunda frase da resposta. ");
+  s.flush();
+  await esperar(20);
+  assert.ok(spoken.length >= 1, "caiu para a voz do aparelho");
+  assert.match(spoken.map((u) => u.text).join(" "), /Primeira frase/);
+  for (const u of [...spoken]) u.onend?.();
+  assert.equal(idle, 1);
+});
+
+test("voz natural: o navegador recusar o áudio também cai para a voz do aparelho", async () => {
+  instalarAudio();
+  recusar = true;
+  try {
+    const s = new Speaker(async (t) => new Blob([t]));
+    s.natural = true;
+    s.push("Uma resposta com uma frase completa aqui. ");
+    s.flush();
+    await esperar(20);
+    assert.match(spoken.map((u) => u.text).join(" "), /resposta com uma frase/);
+    s.cancel();
+  } finally { recusar = false; }
+});
+
+test("voz natural: interromper cancela sínteses e não avisa o fim depois", async () => {
+  instalarAudio();
+  let abortados = 0;
+  const s = new Speaker((t, signal) => new Promise((res, rej) => { signal.addEventListener("abort", () => { abortados++; rej(new Error("abort")); }); setTimeout(() => res(new Blob([t])), 50); }));
+  s.natural = true;
+  let idle = 0;
+  s.onIdle = () => idle++;
+  s.push("Primeira frase completa da resposta aqui. Segunda frase completa da resposta, com mais texto para juntar. ");
+  assert.equal(s.active, true);
+  s.cancel();
+  assert.equal(s.active, false);
+  await esperar(80);
+  assert.ok(abortados >= 1);
+  assert.equal(idle, 0);
+  assert.equal(spoken.length, 0, "não caiu para a voz do aparelho depois de interromper");
+});
+
+test("announceNatural: texto longo (acima do limite de uma chamada) também usa a voz natural, em trechos", async () => {
+  instalarAudio();
+  const pedidos: string[] = [];
+  const s = new Speaker(async (t) => { pedidos.push(t); return new Blob([t]); });
+  const longo = Array.from({ length: 60 }, (_, i) => `Esta é a frase número ${i + 1} do resumo.`).join(" ");
+  s.announceNatural(longo);
+  assert.equal(s.natural, false, "não muda a preferência");
+  await esperar(400);
+  assert.ok(pedidos.length > 3);
+  assert.ok(pedidos.every((p) => p.length <= 400));
+  assert.equal(pedidos.join(" "), speakable(longo));
+  assert.equal(spoken.length, 0);
+  s.cancel();
+});

@@ -547,30 +547,51 @@ describe("app com login", () => {
     await p.context().close();
   });
 
-  test("voz em um toque: tela de escuta com letra grande, envio sozinho em 3 s e Cancelar", async () => {
+  test("voz em um toque: tela de escuta mostra Entendi, envia sozinho em 1,2 s, fica aberta com a resposta; Cancelar não envia", async () => {
     let p = await page(PHONE, { voice: "final" });
-    let calls = await mockChat(p);
+    let calls = await mockChat(p, { delay: 300 });
     await p.goto(`${BASE}/app?tab=tarefas`);
     await p.click(".dock-mic");
-    await p.waitForSelector(".listen-status >> text=Enviando em");
+    await p.waitForSelector(".listen-status >> text=Entendi");
     assert.equal(await p.textContent(".listen-text"), "teste de voz");
-    await p.waitForSelector(".listen", { state: "detached", timeout: 6000 });
+    assert.equal(await p.getAttribute(".listen .mic-ind", "data-aberto"), "0", "microfone fechado depois de entender");
+    await p.waitForSelector(".listen-status >> text=Pensando", { timeout: 3000 });
+    // A tela continua aberta: o que foi dito e a resposta aparecem nela (e no painel atrás).
+    await p.waitForSelector(".listen-reply >> text=Resposta de teste.");
+    assert.equal(calls.n, 1, "enviou sozinho depois da janela curta");
+    assert.match(await p.textContent(".listen-text"), /teste de voz/);
+    await p.keyboard.press("Escape");
+    await p.waitForSelector(".listen", { state: "detached" });
     await p.waitForSelector(".assist.open .bub.b >> text=Resposta de teste.");
-    assert.equal(calls.n, 1, "enviou sozinho depois da contagem");
     await p.context().close();
 
     p = await page(PHONE, { voice: "final" });
     calls = await mockChat(p);
     await p.goto(`${BASE}/app?tab=hoje`);
     await p.click(".talk-big");
-    await p.waitForSelector(".listen-status >> text=Enviando em");
+    await p.waitForSelector(".listen-status >> text=Entendi");
     await p.click(".listen-row >> text=Cancelar");
-    await p.waitForTimeout(3500);
+    await p.waitForTimeout(2000);
     assert.equal(calls.n, 0, "Cancelar não envia");
     await p.goBack();
     await p.waitForTimeout(300);
     assert.equal(await p.$(".listen"), null, "Voltar fecha a tela de escuta");
     assert.match(p.url(), /tab=hoje/);
+    await p.context().close();
+  });
+
+  test("conversa contínua na tela de escuta: envia na hora, sem janela de espera; microfone aberto à vista ao ouvir", async () => {
+    const p = await page(PHONE, { voice: "final" });
+    await p.addInitScript(() => { try { const k = "gadu.prefs"; const v = JSON.parse(localStorage.getItem(k) || "{}"); localStorage.setItem(k, JSON.stringify({ ...v, handsFree: true, micSound: false })); } catch {} });
+    const calls = await mockChat(p);
+    await p.goto(`${BASE}/app?tab=hoje`);
+    const t0 = Date.now();
+    await p.click(".dock-mic");
+    await p.waitForSelector(".listen-reply >> text=Resposta de teste.");
+    assert.ok(calls.n >= 1, "enviou");
+    assert.ok(Date.now() - t0 < 2500, `sem a contagem de antes (${Date.now() - t0} ms)`);
+    assert.equal(await p.$(".listen-prog"), null, "sem barra de espera no modo conversa");
+    await p.keyboard.press("Escape");
     await p.context().close();
   });
 
@@ -1066,6 +1087,79 @@ describe("app com login", () => {
     await p.getByRole("button", { name: /Confirmar gasto de R\$ 37,00/ }).click();
     await p.waitForTimeout(300);
     assert.deepEqual(escritas[1], { descricao: "Loja de teste" }, "confirmar tira só a marca");
+    assert.equal(await overflowX(p), 0, "sem rolagem lateral a 390 px");
+    await p.context().close();
+  });
+
+  test("Regras de classificação pela conversa: cartão, nada gravado antes do toque, e Desfazer", async () => {
+    const p = await page(PHONE);
+    const card = { kind: "regra", termo: "uber", categoria: "Transporte", anterior: null, remover: false };
+    await p.route("**/api/chat", (r) => r.fulfill({
+      contentType: "application/x-ndjson",
+      body: [{ t: "delta", text: "Preparei, é só confirmar." }, { t: "acoes", items: [card] }, { t: "done", memories: 0 }].map((x) => JSON.stringify(x)).join("\n") + "\n",
+    }));
+    const pedidos = [];
+    await p.route("**/api/finance/regras*", async (r) => {
+      pedidos.push({ metodo: r.request().method(), url: r.request().url(), body: r.request().postDataJSON() });
+      await r.fulfill({ json: r.request().method() === "PUT" ? { regra: { id: "r1", termo: "uber", categoria: "Transporte" }, anterior: null } : { ok: true } });
+    });
+    await p.goto(`${BASE}/app?tab=conversa`);
+    await p.fill("#msg", "Uber é sempre transporte");
+    await p.click(".chat-form [aria-label=Enviar]");
+    const conversa = p.locator("#conteudo");
+    const salvar = conversa.getByRole("button", { name: "Salvar regra" });
+    await salvar.waitFor();
+    await conversa.getByText("Uber → Transporte").waitFor();
+    assert.equal(pedidos.filter((x) => x.metodo !== "GET").length, 0, "nada gravado antes de confirmar");
+    assert.equal(await overflowX(p), 0, "sem rolagem lateral a 390 px");
+    await salvar.click();
+    await conversa.getByText("Regra salva", { exact: true }).waitFor();
+    assert.deepEqual(pedidos.filter((x) => x.metodo === "PUT").map((x) => x.body), [{ termo: "uber", categoria: "Transporte" }]);
+    await p.getByRole("button", { name: "Desfazer" }).first().click();
+    await p.waitForTimeout(500);
+    assert.ok(pedidos.some((x) => x.metodo === "DELETE" && /termo=uber/.test(x.url)), "Desfazer apaga a regra nova");
+    await p.context().close();
+  });
+
+  test("Regras de classificação na tela: lista, categoria pela regra ao lançar e 'Sempre classificar…?' ao confirmar (celular)", async () => {
+    const p = await page(PHONE);
+    const resumo = { ano: 2026, mes: 12, receitas: 0, recebido: 0, aReceber: 0, contas: { total: 0, pago: 0, aberto: 0, qtd: 0, qtdPagas: 0 }, diaADia: { total: 22, qtd: 1, porCategoria: [{ categoria: "Mercado", total: 22, qtd: 1 }] }, credito: { total: 0, qtd: 0, naFatura: false }, cartao: null, despesas: 22, pagoTotal: 22, aPagar: 0, pctPago: 100, sobra: -22, sobraRealizada: -22, avisos: [] };
+    await p.route("**/api/finance/resumo?*", (r) => r.fulfill({ json: {
+      enabled: true, ano: 2026, mes: 12, config: { dia_adiantamento: 15, dia_restante: 1, adiantamento_pct: 0, receita_principal_id: null, cartao_principal_id: null }, configSalva: false,
+      itens: [], gastos: [{ id: "00000000-0000-4000-8000-0000000000b1", ano: 2026, mes: 12, dia: 3, valor: 22, categoria: "Mercado", descricao: "Padaria de teste (a confirmar)", meio: "pix", origem: "conversa" }],
+      resumo, previsao: null, registro: false,
+    } }));
+    await p.route("**/api/finance/ano?*", (r) => r.fulfill({ json: { porMes: [] } }));
+    await p.route("**/api/finance/tetos*", (r) => r.fulfill({ json: { tetos: [] } }));
+    const escritas = [];
+    await p.route("**/api/finance/gastos/*", async (r) => { escritas.push({ url: r.request().url(), body: r.request().postDataJSON() }); await r.fulfill({ json: { gasto: {} } }); });
+    await p.route("**/api/finance/regras*", async (r) => {
+      const m = r.request().method();
+      if (m === "GET") return r.fulfill({ json: { ativo: true, max: 100, regras: [{ id: "r1", termo: "uber", categoria: "Transporte" }] } });
+      escritas.push({ metodo: m, url: r.request().url(), body: r.request().postDataJSON() });
+      return r.fulfill({ json: m === "PUT" ? { regra: { id: "r2", termo: "padaria", categoria: "Mercado" }, anterior: null } : { ok: true, anterior: "Transporte" } });
+    });
+    await p.goto(`${BASE}/app?tab=financeiro`);
+    await p.getByRole("tab", { name: "Dia a dia" }).click();
+    await p.getByRole("heading", { name: "Regras de classificação" }).waitFor();
+    await p.getByRole("button", { name: "Remover a regra Uber → Transporte" }).waitFor();
+    // Lançar: a descrição com o termo escolhe a categoria e mostra a regra, sem gravar nada.
+    await p.getByPlaceholder("Ex.: mercado do bairro").fill("Uber para o centro");
+    await p.getByText("Categoria pela regra “Uber → Transporte”.").waitFor();
+    assert.equal(await p.getByRole("button", { name: "Transporte", exact: true }).getAttribute("aria-pressed"), "true");
+    assert.equal(escritas.length, 0, "nada gravado só por digitar");
+    // Confirmar um gasto a confirmar oferece a regra; "Sim, sempre" grava pela rota.
+    await p.getByRole("button", { name: /Confirmar gasto de R\$ 22,00/ }).click();
+    await p.getByText("Sempre classificar “Padaria” como Mercado?").waitFor();
+    assert.deepEqual(escritas[0].body, { descricao: "Padaria de teste" });
+    await p.getByRole("button", { name: "Sim, sempre" }).click();
+    await p.getByText("Regra salva: Padaria → Mercado.").waitFor();
+    assert.equal(escritas[1].metodo, "PUT");
+    assert.deepEqual(escritas[1].body, { termo: "padaria", categoria: "Mercado" });
+    // Remover uma regra da lista.
+    await p.getByRole("button", { name: "Remover a regra Uber → Transporte" }).click();
+    await p.waitForTimeout(300);
+    assert.ok(escritas.some((x) => x.metodo === "DELETE" && /termo=uber/.test(x.url)));
     assert.equal(await overflowX(p), 0, "sem rolagem lateral a 390 px");
     await p.context().close();
   });
