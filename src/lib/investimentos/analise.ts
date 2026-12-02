@@ -16,7 +16,7 @@ export type SinalAcao = {
   backtest: ResultadoBacktest | null;
 };
 export type RespostaSinais = {
-  grupo: GrupoId | null; aviso: string; fundamentos: string;
+  grupo: GrupoId | "lista" | null; aviso: string; fundamentos: string;
   referencias: { simbolo: string; nome: string; disponivel: boolean }[];
   itens: SinalAcao[]; indisponiveis: string[];
 };
@@ -50,8 +50,8 @@ export function analisarSerie(ativo: Pick<Ativo, "ticker" | "nome" | "mercado">,
   };
 }
 
-/** Carrega e analisa uma lista de ativos do universo. Busca o índice de cada mercado uma vez só. */
-export async function carregarSinais(ativos: readonly Ativo[], opts: { brapiToken?: string; consultar?: typeof fetch } = {}): Promise<Omit<RespostaSinais, "grupo">> {
+/** Carrega e analisa uma lista de ativos (do universo ou da lista da pessoa, já validados). Busca o índice de cada mercado uma vez só. */
+export async function carregarSinais(ativos: readonly Pick<Ativo, "ticker" | "nome" | "mercado">[], opts: { brapiToken?: string; consultar?: typeof fetch } = {}): Promise<Omit<RespostaSinais, "grupo">> {
   const mercados = [...new Set(ativos.map((a) => a.mercado))];
   const indices = new Map<Mercado, SerieCarregada | null>();
   const [series] = await Promise.all([

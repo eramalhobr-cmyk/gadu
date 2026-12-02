@@ -1,6 +1,7 @@
 import { blocoPesquisa, pedePesquisaInvestimentos } from "@/lib/investimentos/pesquisa";
 import { blocoSinais, pedeSinais } from "@/lib/investimentos/chat-sinais";
-import { sinaisEnabled } from "@/lib/investimentos/flag";
+import { contextoLista, juntarAtivos } from "@/lib/investimentos/lista-chat";
+import { listaEnabled, sinaisEnabled } from "@/lib/investimentos/flag";
 import { z } from "zod";
 import { capturarErroServidor } from "@/lib/telemetria/capturar";
 import { resolveAcoes } from "@/lib/acoes-resolver";
@@ -386,14 +387,21 @@ export async function POST(request: Request) {
           pesquisaBlock = blocoPesquisa(cotacoes);
         }
         // Sinais (Tendência, Momento, Força relativa, Risco + backtest), calculados no servidor com dados públicos.
-        const ativosSinais = sinaisEnabled() && pode(agente, "financas") ? pedeSinais(message) : null;
+        // Minha lista (Investimentos): bloco com a lista da pessoa e os papéis dela no estudo de sinais. Pedido de mudar a lista
+        // ("acompanha a Nvidia") vira ação com cartão, sem o bloco de sinais (que proíbe propor ações).
+        const lista = listaEnabled() && pode(agente, "financas")
+          ? await contextoLista(supabase, user.id, message, (t) => isSensitive(t) || Boolean(blockedTerm(t, blocked))).catch(() => null)
+          : null;
+        // Bloco próprio (fora de pesquisaBlock): a pesquisa de mercado é só leitura e descartaria as ações da lista.
+        const listaBlock = lista?.bloco ?? "";
+        const ativosSinais = sinaisEnabled() && pode(agente, "financas") && !lista?.mudar ? juntarAtivos(pedeSinais(message), lista?.ativos ?? []) : null;
         if (ativosSinais) {
           const sinais = await import("@/lib/investimentos/analise")
             .then(({ carregarSinais }) => carregarSinais(ativosSinais, { brapiToken: process.env.BRAPI_TOKEN || undefined }))
             .catch(() => null);
           pesquisaBlock += blocoSinais(sinais);
         }
-        const context = contextBlock(name, memFor, (related.data ?? []) as { title: string; summary: string; updated_at: string }[]) + extras + (await semantic) + (busca ? blocoBusca((await busca).hits, { lembranca: (await busca).lembranca, blocked, conversaAtual: conversationId }) : "") + google + coreBlock + financeBlock + goalsBlock + comprasBlock + filhosBlock + salarioBlock + pesquisaBlock + avisoFerramentas(agente) + (parsed.data.context ? contextLine(parsed.data.context) : "");
+        const context = contextBlock(name, memFor, (related.data ?? []) as { title: string; summary: string; updated_at: string }[]) + extras + (await semantic) + (busca ? blocoBusca((await busca).hits, { lembranca: (await busca).lembranca, blocked, conversaAtual: conversationId }) : "") + google + coreBlock + financeBlock + goalsBlock + comprasBlock + filhosBlock + salarioBlock + pesquisaBlock + listaBlock + avisoFerramentas(agente) + (parsed.data.context ? contextLine(parsed.data.context) : "");
         inputChars = system.length + context.length + turns.reduce((n, t) => n + t.content.length, 0);
         for await (const ev of routeChat({
           system,
@@ -525,6 +533,7 @@ export async function POST(request: Request) {
         if (financeEnabled() && financeRegrasEnabled() && pode(agente, "financas")) acoesOk = acoesPermitidas(agente, completarRegra(acoesOk, pedidoRegra(message)));
         if (acoesOk.length) {
           const { actions, misses } = await resolveAcoes(supabase, user.id, acoesOk, {
+            investLista: listaEnabled(), buscarAtivo: (q) => import("@/lib/investimentos/lista-provedor").then(({ resolverAtivo }) => resolverAtivo(q, { brapiToken: process.env.BRAPI_TOKEN || undefined })),
             listaCompras: listaComprasEnabled(), agendaFilhos: agendaFilhosEnabled(), goals: goalsEnabled(), finance: financeEnabled(), regras: financeRegrasEnabled(), modeling3d: modeling3dEnabled(),
             // Agenda do Google só para achar o evento pelo nome (token da própria pessoa, só no servidor).
             calendar: async (from, to) => events(await accessToken(supabase, user.id), from, to),

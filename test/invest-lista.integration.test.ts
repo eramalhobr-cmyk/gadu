@@ -1,0 +1,275 @@
+// Minha lista (Investimentos): rotas /api/investimentos/lista* e /api/chat com Supabase (RLS imitada), IA e provedor simulados.
+// Garante: interruptor (404), sessão (401), zod (400), tabela ausente = 503 "indisponivel" (a tela esconde a aba), limite de 30,
+// repetido (409), código conferido no provedor antes de gravar (só o código sai), e na conversa: a ação só acha itens da sessão,
+// respeita o interruptor e os termos bloqueados e não grava nada antes da confirmação. Só dados sintéticos.
+import assert from "node:assert/strict";
+import { afterEach, beforeEach, mock, test } from "node:test";
+
+type Row = Record<string, unknown>;
+const src = (p: string) => new URL(`../src/${p}`, import.meta.url).href;
+const RID = "3f2b1c9e-8d7a-4b6c-9e5f-1a2b3c4d5e6f";
+const A = "11111111-1111-4111-8111-111111111111";
+const B = "22222222-2222-4222-8222-222222222222";
+
+let sessionUser: string | null = A;
+let generic: Record<string, Row[]> = {};
+let writes: { table: string; op: string; rows: unknown[] }[] = [];
+let tablesRead: string[] = [];
+let semTabela = false;
+let providerCalls: { context?: string }[] = [];
+let modelText = "Ok.";
+let pedidos: string[] = [];
+
+/** Consulta encadeável que imita a RLS: só linhas do usuário da sessão, filtradas pelos .eq. */
+function query(table: string) {
+  const eqs: [string, unknown][] = [];
+  let mode: "rows" | "one" = "rows";
+  let op: "select" | "insert" | "delete" = "select";
+  let novo: Row | null = null;
+  const own = () => (generic[table] ?? []).filter((r) => (r.user_id ?? r.id) === sessionUser);
+  const result = () => {
+    if (table === "conversations") return { data: { id: 1 }, error: null };
+    if (table === "invest_lista" && semTabela) return { data: null, error: { code: "PGRST205", message: "Could not find the table 'public.invest_lista' in the schema cache" } };
+    if (op === "insert") {
+      if (novo!.user_id !== sessionUser) return { data: null, error: { code: "42501" } };
+      if (own().some((r) => r.ticker === novo!.ticker)) return { data: null, error: { code: "23505" } };
+      const row = { id: `00000000-0000-4000-8000-${String((generic[table] ?? []).length + 1).padStart(12, "0")}`, mercado: /\d$/.test(String(novo!.ticker)) ? "B3" : "EUA", created_at: "2026-12-01T00:00:00Z", ...novo };
+      (generic[table] ??= []).push(row);
+      return { data: row, error: null };
+    }
+    const rs = own().filter((r) => eqs.every(([c, v]) => r[c] === v));
+    if (op === "delete") generic[table] = (generic[table] ?? []).filter((r) => !rs.includes(r));
+    return { data: mode === "one" ? rs[0] ?? null : rs, error: null };
+  };
+  const p: object = new Proxy(function () {}, {
+    get: (_t, key) => {
+      if (key === "then") return (res: (v: unknown) => unknown, rej: (e: unknown) => unknown) => Promise.resolve(result()).then(res, rej);
+      if (key === "eq") return (c: string, v: unknown) => { eqs.push([c, v]); return p; };
+      if (key === "insert") return (row: Row) => { writes.push({ table, op: "insert", rows: [row] }); op = "insert"; novo = row; return p; };
+      if (key === "delete") return () => { writes.push({ table, op: "delete", rows: [] }); op = "delete"; return p; };
+      if (key === "update" || key === "upsert") return (...rows: unknown[]) => { writes.push({ table, op: String(key), rows }); return p; };
+      if (key === "maybeSingle" || key === "single") return () => { mode = "one"; return Promise.resolve(result()); };
+      return () => p;
+    },
+    apply: () => p,
+  });
+  return p;
+}
+const sessionDb = {
+  auth: { getUser: async () => ({ data: { user: sessionUser ? { id: sessionUser, email: "teste@exemplo.com" } : null } }) },
+  rpc: (name: string) => {
+    const ok: Record<string, unknown> = { month_spend_by_provider: [], consume_daily_quota: { allowed: true, used: 1, limit: 150 } };
+    return Promise.resolve({ data: ok[name] ?? null, error: null });
+  },
+  from: (table: string) => { tablesRead.push(table); return query(table); },
+};
+
+mock.module(src("lib/supabase/server.ts"), { namedExports: { supabaseServer: async () => sessionDb } });
+mock.module(src("lib/supabase/admin.ts"), {
+  namedExports: {
+    supabaseAdmin: () => ({
+      rpc: (name: string) => {
+        const ok: Record<string, unknown> = {
+          server_reserve_ai_budget: { allowed: true, reservation_id: RID, amount: 0.25, spent: 1, reserved: 0.25, limit: 20 },
+          server_settle_ai_budget: { ok: true, cost: 0.01, over: false },
+          server_release_ai_budget: { ok: true, released: true },
+        };
+        return Promise.resolve({ data: ok[name] ?? null, error: null });
+      },
+      from: () => { throw new Error("a lista nunca é lida com a chave secreta"); },
+    }),
+  },
+});
+mock.module(src("lib/access.ts"), { namedExports: { accessOf: async (_db: unknown, user: unknown) => ({ ok: !!user, admin: false }) } });
+mock.module(src("lib/embeddings.ts"), { namedExports: { embeddingsAvailable: () => false, embed: async () => [], toVector: () => "[]" } });
+mock.module(src("lib/llm/complete.ts"), { namedExports: { complete: async () => ({ text: "", provider: "anthropic", model: "x", input: 0, output: 0, cost: 0 }) } });
+const fmt = await import(src("lib/google-format.ts"));
+mock.module(src("lib/google.ts"), {
+  namedExports: {
+    googleIntent: fmt.googleIntent, formatEvents: fmt.formatEvents, formatMails: fmt.formatMails, GoogleError: class extends Error {},
+    accessToken: async () => "tok", events: async () => [], inbox: async () => [],
+  },
+});
+class BudgetReached extends Error {}
+class NoProviderError extends Error {}
+class AllProvidersFailed extends Error { kind = "other"; }
+mock.module(src("lib/llm/router.ts"), {
+  namedExports: {
+    BudgetReached, NoProviderError, AllProvidersFailed,
+    routeChat: async function* (req: { onUsage?: (u: unknown) => void; context?: string }) {
+      providerCalls.push({ context: req.context });
+      yield { type: "provider", name: "Claude", id: "anthropic" };
+      yield { type: "text", text: modelText };
+      req.onUsage?.({ provider: "anthropic", model: "claude-opus-5-5", input_tokens: 1000, output_tokens: 100 });
+    },
+  },
+});
+mock.module("next/server", { namedExports: { after: () => {}, NextResponse: { json: (body: unknown, init?: ResponseInit) => Response.json(body, init) } } });
+
+const lista = await import(src("app/api/investimentos/lista/route.ts"));
+const item = await import(src("app/api/investimentos/lista/[id]/route.ts"));
+const buscar = await import(src("app/api/investimentos/lista/buscar/route.ts"));
+const sinais = await import(src("app/api/investimentos/sinais/route.ts"));
+const { POST: chatPOST } = await import(src("app/api/chat/route.ts"));
+
+const realFetch = globalThis.fetch;
+const D0 = 1_700_000_000;
+function chart(symbol: string) {
+  const timestamp: number[] = [], close: number[] = [];
+  let p = 20;
+  for (let i = 0; i < 480; i++) { p *= 1.001 + 0.01 * Math.sin(i); timestamp.push(D0 + i * 86_400); close.push(p); }
+  const brl = symbol.endsWith(".SA") || symbol === "^BVSP";
+  return { chart: { result: [{ meta: { symbol, currency: brl ? "BRL" : "USD", instrumentType: "EQUITY", longName: `Empresa ${symbol}`, regularMarketPrice: p, regularMarketTime: timestamp.at(-1) }, timestamp, indicators: { quote: [{ close }], adjclose: [{ adjclose: close }] } }] } };
+}
+const EXISTEM = new Set(["ABEV3.SA", "PETR4.SA", "NVDA", "LREN3.SA", "^BVSP", "SPY", "WEGE3.SA"]);
+
+const L = (user: string, ticker: string, nome: string, n: number) => ({ id: `00000000-0000-4000-8000-0000000000${String(n).padStart(2, "0")}`, user_id: user, ticker, nome, mercado: /\d$/.test(ticker) ? "B3" : "EUA", created_at: "2026-11-30T00:00:00Z" });
+
+beforeEach(() => {
+  sessionUser = A; writes = []; tablesRead = []; semTabela = false; providerCalls = []; modelText = "Ok."; pedidos = [];
+  generic = {
+    profiles: [{ id: A, display_name: "Ana Teste", settings: { blocked: ["acme"] } }, { id: B, display_name: "Beto", settings: {} }],
+    invest_lista: [L(A, "LREN3", "Lojas Renner", 1), L(B, "WEGE3", "WEG", 2)],
+  };
+  delete process.env.INVESTIMENTOS_LISTA_ENABLED; delete process.env.INVESTIMENTOS_SINAIS_ENABLED; delete process.env.BRAPI_TOKEN;
+  globalThis.fetch = (async (input: string | URL | Request) => {
+    const url = new URL(String(input));
+    pedidos.push(url.toString());
+    assert.equal(url.hostname, "query1.finance.yahoo.com", "só o provedor público");
+    if (url.pathname.endsWith("/search")) return Response.json({ quotes: [{ symbol: "ABEV3.SA", shortname: "AMBEV S/A ON", quoteType: "EQUITY", exchange: "SAO" }] });
+    const s = decodeURIComponent(url.pathname.split("/").at(-1)!);
+    return EXISTEM.has(s) ? Response.json(chart(s)) : new Response("{}", { status: 404 });
+  }) as typeof fetch;
+});
+afterEach(() => { globalThis.fetch = realFetch; delete process.env.INVESTIMENTOS_LISTA_ENABLED; });
+
+const req = (path: string, init?: RequestInit) => new Request(`http://localhost${path}`, init);
+const post = (body: unknown) => lista.POST(req("/api/investimentos/lista", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }));
+const del = (id: string) => item.DELETE(req(`/api/investimentos/lista/${id}`, { method: "DELETE" }), { params: Promise.resolve({ id }) });
+const semDadosDaPessoa = () => pedidos.every((u) => !/1111|2222|teste@|Ana/i.test(u));
+
+test("rotas: interruptor 404 antes de tudo, sessão 401, zod 400", async () => {
+  process.env.INVESTIMENTOS_LISTA_ENABLED = "0";
+  for (const r of [await lista.GET(req("/api/investimentos/lista")), await post({ ticker: "NVDA" }), await del("00000000-0000-4000-8000-000000000001"), await buscar.GET(req("/api/investimentos/lista/buscar?q=ambev"))]) assert.equal(r.status, 404);
+  delete process.env.INVESTIMENTOS_LISTA_ENABLED;
+  sessionUser = null;
+  assert.equal((await lista.GET(req("/api/investimentos/lista"))).status, 401);
+  assert.equal((await post({ ticker: "NVDA" })).status, 401);
+  sessionUser = A;
+  for (const body of [{ ticker: "^BVSP" }, { ticker: "NVDA", extra: 1 }, { ticker: 5 }, null]) assert.equal((await post(body)).status, 400, JSON.stringify(body));
+  assert.equal((await del("../x")).status, 400);
+  assert.equal((await buscar.GET(req("/api/investimentos/lista/buscar?q=x"))).status, 400);
+  assert.equal((await lista.GET(req("/api/investimentos/lista?x=1"))).status, 400);
+  assert.deepEqual(writes.filter((w) => w.table === "invest_lista"), []);
+  assert.equal(pedidos.length, 0);
+});
+
+test("GET: só a lista da sessão; sem a tabela, 503 indisponivel", async () => {
+  const j = await (await lista.GET(req("/api/investimentos/lista"))).json();
+  assert.deepEqual(j.itens.map((i: Row) => i.ticker), ["LREN3"]);
+  assert.equal(j.max, 30);
+  semTabela = true;
+  const r = await lista.GET(req("/api/investimentos/lista"));
+  assert.equal(r.status, 503);
+  assert.deepEqual(await r.json(), { error: "indisponivel" });
+});
+
+test("POST: confere no provedor, grava com o dono da sessão, recusa repetido, inexistente e acima do limite", async () => {
+  const r = await post({ ticker: "abev3.sa" });
+  assert.equal(r.status, 201);
+  const j = await r.json();
+  assert.equal(j.item.ticker, "ABEV3");
+  assert.equal(j.item.nome, "Empresa ABEV3.SA");
+  assert.equal(j.item.user_id, A);
+  assert.ok(pedidos.some((u) => u.includes("ABEV3.SA")) && semDadosDaPessoa());
+  assert.equal((await post({ ticker: "LREN3" })).status, 409);
+  assert.equal((await post({ ticker: "ZZZZ" })).status, 422);
+  generic.invest_lista = Array.from({ length: 30 }, (_, i) => L(A, `AAA${String.fromCharCode(65 + i % 26)}${i < 26 ? "" : "B"}`.slice(0, 5), "x", i + 10));
+  const cheia = await post({ ticker: "NVDA" });
+  assert.equal(cheia.status, 409);
+  assert.match((await cheia.json()).message, /30/);
+});
+
+test("DELETE: só o item da sessão; o de outra pessoa dá 404 e continua lá", async () => {
+  assert.equal((await del("00000000-0000-4000-8000-000000000002")).status, 404);
+  assert.ok(generic.invest_lista.some((r) => r.ticker === "WEGE3"));
+  const r = await del("00000000-0000-4000-8000-000000000001");
+  assert.equal(r.status, 200);
+  assert.equal((await r.json()).item.ticker, "LREN3");
+  assert.ok(!generic.invest_lista.some((r) => r.ticker === "LREN3"));
+});
+
+test("buscar: universo sem rede e nome pelo Yahoo, sem dado da pessoa", async () => {
+  const n = await (await buscar.GET(req("/api/investimentos/lista/buscar?q=Nvidia"))).json();
+  assert.equal(n.itens[0].ticker, "NVDA");
+  const a = await (await buscar.GET(req("/api/investimentos/lista/buscar?q=ambev"))).json();
+  assert.deepEqual(a.itens.map((x: Row) => x.ticker), ["ABEV3"]);
+  assert.ok(semDadosDaPessoa());
+});
+
+test("sinais da lista (grupo=lista e papel fora do universo que está na lista)", async () => {
+  generic.invest_lista.push(L(A, "ABEV3", "Ambev", 3));
+  const j = await (await sinais.GET(req("/api/investimentos/sinais?grupo=lista"))).json();
+  assert.equal(j.grupo, "lista");
+  assert.deepEqual(j.itens.map((x: Row) => x.ticker).sort(), ["ABEV3", "LREN3"]);
+  assert.equal((await (await sinais.GET(req("/api/investimentos/sinais?ticker=abev3"))).json()).itens[0].ticker, "ABEV3");
+  assert.equal((await sinais.GET(req("/api/investimentos/sinais?ticker=WEGE3"))).status, 200, "WEGE3 está no universo");
+  generic.invest_lista.push(L(B, "ITSA3", "x", 4));
+  assert.equal((await sinais.GET(req("/api/investimentos/sinais?ticker=ITSA3"))).status, 400, "papel só da lista de outra pessoa");
+  semTabela = true;
+  assert.equal((await sinais.GET(req("/api/investimentos/sinais?grupo=lista"))).status, 503);
+  process.env.INVESTIMENTOS_LISTA_ENABLED = "0";
+  assert.equal((await sinais.GET(req("/api/investimentos/sinais?grupo=lista"))).status, 404);
+});
+
+// ---- Conversa -----------------------------------------------------------------------------------------------------------
+type Ev = { t: string; kind?: string; text?: string; items?: Row[] };
+async function chat(message: string): Promise<Ev[]> {
+  const res: Response = await chatPOST(new Request("http://localhost/api/chat", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ message }) }));
+  assert.equal(res.status, 200);
+  return (await res.text()).trim().split("\n").filter(Boolean).map((l) => JSON.parse(l) as Ev);
+}
+const META_TXT = (acoes: unknown[]) => `Preparei, é só confirmar.\n<<<META>>>\n${JSON.stringify({ memorias: [], acoes })}`;
+const ctx = () => providerCalls[0]?.context ?? "";
+
+test("conversa: 'o que tem na minha lista?' leva só a lista da sessão ao contexto; lista de compras não", async () => {
+  await chat("o que tem na minha lista?");
+  assert.match(ctx(), /Minha lista de ações \(Investimentos\), 1 de 30: LREN3 \(Lojas Renner, B3\)/);
+  assert.ok(!ctx().includes("WEGE3"), "nada da lista de B");
+  providerCalls = [];
+  await chat("o que tem na minha lista de compras?");
+  assert.ok(!ctx().includes("Minha lista de ações"));
+  assert.deepEqual(writes.filter((w) => w.table === "invest_lista"), []);
+});
+
+test("conversa: incluir e tirar viram cartões só com itens da sessão; nada é gravado antes da confirmação", async () => {
+  generic.invest_lista.push(L(A, "ACME3", "Acme Participações", 5));
+  modelText = META_TXT([
+    { tipo: "invest_lista_adicionar", busca: "a Nvidia" },
+    { tipo: "invest_lista_adicionar", busca: "Ambev" },
+    { tipo: "invest_lista_remover", busca: "Renner" },
+    { tipo: "invest_lista_remover", busca: "WEG" },
+    { tipo: "invest_lista_remover", busca: "Acme" },
+  ]);
+  const ev = await chat("acompanha a Nvidia e a Ambev e tira a Renner da lista");
+  assert.deepEqual(ev.find((e) => e.t === "acoes")?.items, [
+    { kind: "invest_lista_adicionar", ticker: "NVDA", nome: "Nvidia", mercado: "EUA" },
+    { kind: "invest_lista_adicionar", ticker: "ABEV3", nome: "Empresa ABEV3.SA", mercado: "B3" },
+    { kind: "invest_lista_remover", id: "00000000-0000-4000-8000-000000000001", ticker: "LREN3", nome: "Lojas Renner", mercado: "B3" },
+  ]);
+  assert.ok(ev.some((e) => e.t === "notice" && /WEG/.test(e.text ?? "")), "WEG é de outra pessoa: não acha");
+  assert.ok(!ctx().includes("ACME3") && !ctx().toLowerCase().includes("acme"), "termo bloqueado fica fora do contexto");
+  assert.ok(!ctx().includes("Sinais de investimentos"), "pedido de mudança não leva o bloco de sinais");
+  assert.deepEqual(writes.filter((w) => w.table === "invest_lista"), [], "o chat só propõe");
+  assert.ok(semDadosDaPessoa());
+});
+
+test("conversa: interruptor desligado = sem cartão, sem bloco e sem ler a tabela", async () => {
+  process.env.INVESTIMENTOS_LISTA_ENABLED = "0";
+  modelText = META_TXT([{ tipo: "invest_lista_adicionar", busca: "PETR4" }]);
+  const ev = await chat("adiciona PETR4 na minha lista");
+  assert.equal(ev.find((e) => e.t === "acoes"), undefined);
+  assert.ok(!tablesRead.includes("invest_lista"));
+  assert.ok(!ctx().includes("Minha lista de ações"));
+  assert.deepEqual(writes.filter((w) => w.table === "invest_lista"), []);
+});

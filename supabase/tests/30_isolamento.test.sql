@@ -83,6 +83,7 @@ begin
     insert into public.fin_log (user_id, acao, frase) values (u, 'conta_paga', 'frase sintética');
     insert into public.fin_regras (user_id, termo, categoria) values (u, 'loja sintetica', 'Compras');
     insert into public.lista_compras_itens (user_id, nome) values (u, 'item sintético');
+    insert into public.invest_lista (user_id, ticker, nome) values (u, 'PETR4', 'papel sintético');
     insert into public.filhos_agenda_config (user_id, ancora) values (u, date '2026-11-28');
     insert into public.filhos_agenda_ajustes (user_id, tipo, data, comigo) values (u, 'troca', date '2026-12-05', true);
     insert into public.insight_respostas (user_id, dia, tipo, decisao) values (u, current_date, 'atrasadas', 'ignorada');
@@ -136,6 +137,7 @@ insert into iso_cases values
   ('goal_milestones',    'user_id',    'titulo = ''x''',      'insert into public.goal_milestones (user_id, goal_id, titulo) values (%1$L, (select id from public.goals where user_id = %1$L limit 1), ''x'')'),
   ('error_events',       'user_id',    'status = 500',        'insert into public.error_events (user_id, origem, rota, nome, impressao) values (%L, ''cliente'', ''/app'', ''x'', repeat(''a'', 16))'),
   ('lista_compras_itens', 'user_id',  'comprado = true',     'insert into public.lista_compras_itens (user_id, nome) values (%L, ''x'')'),
+  ('invest_lista',       'user_id',    'nome = ''x''',        'insert into public.invest_lista (user_id, ticker, nome) values (%L, ''VALE3'', ''x'')'),
   ('filhos_agenda_config', 'user_id', 'feriado_segue = false', 'insert into public.filhos_agenda_config (user_id, ancora) values (%L, date ''2026-12-12'')'),
   ('filhos_agenda_ajustes', 'user_id', 'comigo = false',     'insert into public.filhos_agenda_ajustes (user_id, tipo, data, comigo) values (%L, ''troca'', date ''2026-12-19'', true)'),
   ('pecas_3d',           'user_id',    'titulo = ''x''',      'insert into public.pecas_3d (user_id, titulo, pedido) values (%L, ''x'', ''x'')'),

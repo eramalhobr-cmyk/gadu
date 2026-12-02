@@ -6,6 +6,9 @@ import { ACOMPANHADOS, type Papel } from "@/lib/investimentos/cotacoes";
 import type { RespostaSinais, SinalAcao } from "@/lib/investimentos/analise";
 import type { SinalId } from "@/lib/investimentos/sinais";
 import { GRUPOS, type GrupoId } from "@/lib/investimentos/universo";
+import { INVEST_LISTA_ATUALIZADA, LISTA_MAX, type ItemLista } from "@/lib/investimentos/lista";
+import { LISTA_API } from "@/lib/investimentos/lista-cliente";
+import { InvestListaPainel } from "./InvestListaPainel";
 
 const reais = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const percentual = new Intl.NumberFormat("pt-BR", { style: "percent", signDisplay: "exceptZero", maximumFractionDigits: 2 });
@@ -25,14 +28,49 @@ const SINAL: Record<SinalId, { texto: string; icone: string }> = {
 };
 
 type EstadoSinais = { estado: "carregando" } | { estado: "erro"; mensagem: string } | { estado: "ok"; dados: RespostaSinais };
+type Aba = GrupoId | "lista";
+/** Minha lista: "oculta" quando o interruptor está desligado ou a tabela ainda não existe (a aba some). */
+type EstadoLista = { estado: "carregando" } | { estado: "oculta" } | { estado: "erro" } | { estado: "ok"; itens: ItemLista[]; max: number };
+
+/** Lê Minha lista e recarrega quando a tela ou um cartão da conversa muda a lista. */
+function useMinhaLista(): [EstadoLista, () => void] {
+  const [lista, setLista] = useState<EstadoLista>({ estado: "carregando" });
+  const [rev, setRev] = useState(0);
+  useEffect(() => {
+    const mudou = () => setRev((n) => n + 1);
+    window.addEventListener(INVEST_LISTA_ATUALIZADA, mudou);
+    return () => window.removeEventListener(INVEST_LISTA_ATUALIZADA, mudou);
+  }, []);
+  useEffect(() => {
+    const ctrl = new AbortController();
+    fetch(LISTA_API, { cache: "no-store", signal: ctrl.signal }).then(async (r) => {
+      const j = await r.json().catch(() => null);
+      if (ctrl.signal.aborted) return;
+      if (r.status === 404 || j?.error === "indisponivel") return setLista({ estado: "oculta" });
+      if (!r.ok || !j || !Array.isArray(j.itens)) return setLista((l) => (l.estado === "ok" ? l : { estado: "erro" }));
+      setLista({ estado: "ok", itens: j.itens, max: typeof j.max === "number" ? j.max : LISTA_MAX });
+    }).catch(() => { if (!ctrl.signal.aborted) setLista((l) => (l.estado === "ok" ? l : { estado: "erro" })); });
+    return () => ctrl.abort();
+  }, [rev]);
+  return [lista, () => setRev((n) => n + 1)];
+}
 
 export function InvestimentosPage({ onAsk, busy }: { onAsk: (mensagem: string) => void; busy: boolean }) {
-  const [grupo, setGrupo] = useState<GrupoId>("acompanhados");
-  const [sinais, setSinais] = useState<Partial<Record<GrupoId, EstadoSinais>>>({});
+  const [escolhida, setGrupo] = useState<Aba | null>(null);
+  const [sinais, setSinais] = useState<Partial<Record<Aba, EstadoSinais>>>({});
   const [versao, setVersao] = useState(0);
+  const [lista, recarregarLista] = useMinhaLista();
+  const comLista = lista.estado === "ok" || lista.estado === "erro";
+  const listaCheia = lista.estado === "ok" && lista.itens.length > 0;
+  // "Minha lista" é a primeira aba (e a aberta) quando tem papéis; vazia, fica no fim. Sem a tabela ou desligada, some.
+  const abas: { id: Aba; nome: string }[] = !comLista ? GRUPOS : listaCheia ? [{ id: "lista", nome: "Minha lista" }, ...GRUPOS] : [...GRUPOS, { id: "lista", nome: "Minha lista" }];
+  const padrao: Aba = listaCheia ? "lista" : "acompanhados";
+  const grupo: Aba = escolhida && abas.some((a) => a.id === escolhida) ? escolhida : (lista.estado === "carregando" ? "acompanhados" : padrao);
+  const chaveLista = lista.estado === "ok" ? lista.itens.map((i) => i.ticker).join(",") : "";
 
   useEffect(() => {
     const ctrl = new AbortController();
+    if (grupo === "lista" && !chaveLista) { setSinais((s) => ({ ...s, lista: { estado: "ok", dados: { grupo: "lista", aviso: AVISO, fundamentos: "", referencias: [], itens: [], indisponiveis: [] } } })); return; }
     setSinais((s) => ({ ...s, [grupo]: { estado: "carregando" } }));
     fetch(`/api/investimentos/sinais?grupo=${grupo}`, { signal: ctrl.signal }).then(async (r) => {
       const j = await r.json().catch(() => null);
@@ -46,7 +84,7 @@ export function InvestimentosPage({ onAsk, busy }: { onAsk: (mensagem: string) =
       if (!ctrl.signal.aborted) setSinais((s) => ({ ...s, [grupo]: { estado: "erro", mensagem: "Não consegui calcular os sinais." } }));
     });
     return () => ctrl.abort();
-  }, [grupo, versao]);
+  }, [grupo, versao, grupo === "lista" ? chaveLista : ""]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const atual = sinais[grupo] ?? { estado: "carregando" as const };
 
@@ -56,22 +94,24 @@ export function InvestimentosPage({ onAsk, busy }: { onAsk: (mensagem: string) =
         <header className="ph">
           <div><h2>Investimentos</h2><p>Sinais de compra, manter ou venda calculados com preços públicos.</p></div>
           <div className="row wrap-actions">
-            <button className="btn" onClick={() => setVersao((v) => v + 1)}>Atualizar</button>
+            <button className="btn" onClick={() => { setVersao((v) => v + 1); recarregarLista(); }}>Atualizar</button>
           </div>
         </header>
         <p className="notice inv-aviso" role="note"><b>Atenção:</b> {AVISO}</p>
 
         <div className="seg" role="tablist" aria-label="Grupos de ações">
-          {GRUPOS.map((g) => (
+          {abas.map((g) => (
             <button key={g.id} role="tab" id={`tab-inv-${g.id}`} aria-selected={grupo === g.id} aria-controls={`pn-inv-${g.id}`} onClick={() => setGrupo(g.id)}>{g.nome}</button>
           ))}
         </div>
 
         <section role="tabpanel" id={`pn-inv-${grupo}`} aria-labelledby={`tab-inv-${grupo}`} className="stack">
+          {grupo === "lista" && lista.estado === "ok" && <InvestListaPainel itens={lista.itens} max={lista.max} />}
+          {grupo === "lista" && lista.estado === "erro" && <div className="notice" role="alert">Não consegui abrir a sua lista. <button className="link-btn" onClick={recarregarLista}>Tentar de novo</button></div>}
           {atual.estado === "carregando" && <p role="status" className="muted">Calculando sinais…</p>}
           {atual.estado === "erro" && <div className="notice" role="alert">{atual.mensagem} <button className="link-btn" onClick={() => setVersao((v) => v + 1)}>Tentar de novo</button></div>}
           {atual.estado === "ok" && (atual.dados.itens.length === 0
-            ? <p className="muted" role="status">Nenhum dado disponível agora. Tente mais tarde.</p>
+            ? (grupo === "lista" && !chaveLista ? null : <p className="muted" role="status">Nenhum dado disponível agora. Tente mais tarde.</p>)
             : <>
               <div className="market-grid">
                 {atual.dados.itens.map((a) => <CartaoSinal key={a.ticker} a={a} busy={busy} onAsk={onAsk} />)}
