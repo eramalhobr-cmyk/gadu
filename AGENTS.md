@@ -50,6 +50,7 @@ Ficam ligados por padrão. Com valor `0`, a função é desligada sem novo deplo
 - `CORE_MVP=0`: o chat e a tela Hoje voltam ao comportamento anterior ao Core ([src/lib/core/flag.ts](src/lib/core/flag.ts)).
 - `FINANCE_ENABLED=0`: esconde o Financeiro e desliga as rotas `/api/finance/*` ([src/lib/finance/flag.ts](src/lib/finance/flag.ts)).
 - `GOALS_ENABLED=0`: esconde Metas e o resumo do Hoje e desliga `/api/goals/*` ([src/lib/goals/flag.ts](src/lib/goals/flag.ts)).
+- `BUSCA_SIGNIFICADO_ENABLED=0`: a busca por significado volta ao comportamento anterior (sem indexar mensagens, sem a função nova, sem reservar orçamento para embeddings) ([src/lib/busca-significado.ts](src/lib/busca-significado.ts)).
 - Função nova e arriscada ganha um interruptor igual (exemplo planejado: `STUDIO3D_ENABLED`).
 
 ## 7. Segurança
