@@ -26,6 +26,8 @@ import { insights, type InTask } from "@/lib/insights";
 import { ACEITAR, pendentes, type Resposta } from "@/lib/percepcoes";
 import { spNow } from "@/lib/briefing";
 import { embed, embeddingsAvailable, toVector } from "@/lib/embeddings";
+import { blocoBusca, buscaSignificadoEnabled } from "@/lib/busca-significado";
+import { contextoDoChat } from "@/lib/busca-significado-servidor";
 import { agentAreas } from "@/lib/presets";
 import { contextBlock, extrasBlock, systemPrompt } from "@/lib/prompt";
 import { AssistantContextSchema, contextLine } from "@/lib/assistant-context";
@@ -214,7 +216,10 @@ export async function POST(request: Request) {
         send({ t: "start", conversationId });
 
         // Busca por significado em paralelo (memórias, conversas, tarefas, projetos). Falha não atrapalha a conversa.
-        const semantic = pode(agente, "memoria") ? semanticContext(supabase, message) : Promise.resolve("");
+        // Com BUSCA_SIGNIFICADO_ENABLED (padrão), perguntas de lembrança ("o que eu falei sobre…") buscam também nas
+        // mensagens e o modelo cita a origem; só leitura. Desligado: comportamento anterior.
+        const busca = pode(agente, "memoria") && buscaSignificadoEnabled() ? contextoDoChat(supabase, user.id, message, conversationId) : null;
+        const semantic = !pode(agente, "memoria") || busca ? Promise.resolve("") : semanticContext(supabase, message);
         // 4. Contexto: perfil, memória aprovada, histórico recente, conversas antigas relacionadas e gasto por provedor.
         const [profile, memories, history, related, openTasks, activeProjects, agentRow, projectRow] = await Promise.all([
           supabase.from("profiles").select("display_name, settings").eq("id", user.id).maybeSingle(),
@@ -388,7 +393,7 @@ export async function POST(request: Request) {
             .catch(() => null);
           pesquisaBlock += blocoSinais(sinais);
         }
-        const context = contextBlock(name, memFor, (related.data ?? []) as { title: string; summary: string; updated_at: string }[]) + extras + (await semantic) + google + coreBlock + financeBlock + goalsBlock + comprasBlock + filhosBlock + salarioBlock + pesquisaBlock + avisoFerramentas(agente) + (parsed.data.context ? contextLine(parsed.data.context) : "");
+        const context = contextBlock(name, memFor, (related.data ?? []) as { title: string; summary: string; updated_at: string }[]) + extras + (await semantic) + (busca ? blocoBusca((await busca).hits, { lembranca: (await busca).lembranca, blocked, conversaAtual: conversationId }) : "") + google + coreBlock + financeBlock + goalsBlock + comprasBlock + filhosBlock + salarioBlock + pesquisaBlock + avisoFerramentas(agente) + (parsed.data.context ? contextLine(parsed.data.context) : "");
         inputChars = system.length + context.length + turns.reduce((n, t) => n + t.content.length, 0);
         for await (const ev of routeChat({
           system,
