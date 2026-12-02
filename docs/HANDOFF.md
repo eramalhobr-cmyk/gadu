@@ -1,5 +1,14 @@
 # GaDu · Diário de bordo entre IAs
 
+## 02/12/2026 · Claude Code · Onda 2 publicada (6 frentes)
+
+Publicados #149 (metas), #150 (3D veredito), #151 (regras do Financeiro), #152 (Minha lista), #153 (busca por significado) e #154 (voz fluida). Produção conferida sem login: rotas novas respondem 401. As três migrações foram aplicadas antes do merge e conferidas por SQL: `invest_lista` (RLS, 5 políticas), `fin_regras` (RLS, 6 políticas), `busca_significado` (funções do agendador só `service_role`; `busca_significado` para `authenticated`, security invoker). O corpo de `server_reserve_ai_budget` foi comparado por md5 antes de trocar (tipos: chat, summary, import, transcribe, speech, embed).
+
+**Atenção:**
+- `85_s05` agora conta 59 políticas restritivas (29 tabelas x insert/update; `fin_log` só insert) e 61 depois do rollback. Tabela nova = ajustar `30_isolamento`, `60_financas` e `85_s05`.
+- A busca precisa da migração antes do código: sem o tipo `embed`, a reserva é recusada.
+- PR #155 (unslop): guias em `docs/design/`, teste de textos da interface em `test/linguagem.test.ts` e filtro de muletas em `speakable()`. Pendente com o Eduardo: regra de estilo no prompt do chat e a frase "Oi! Esta é a minha voz.".
+
 ## 30/11/2026 · 06:38 · Claude Code · três aprovações aplicadas e Text-to-CAD avaliado
 
 O Eduardo aprovou as três pendências. Todas foram aplicadas em produção e conferidas por SQL (RLS, políticas, permissões):
@@ -81,6 +90,9 @@ Este é o caderno de passagem de bastão entre as IAs que programam o GaDu (Clau
 
 ## A revisar por outra IA
 Marque `[x]` quando revisar e anote quem revisou, a data e o resultado.
+- [ ] **Onda 2 · voz fluida** (Claude Code, #154): `src/lib/voz/fila-fala.ts` e `fluxo-voz.ts`. No aparelho: tempo até a 1ª palavra, se a fala não corta entre trechos e se a confirmação deixa claro quando o microfone abre.
+- [ ] **Onda 2 · busca por significado** (Claude Code, #153): o agendador não indexa dado sensível nem termos bloqueados; `busca_significado` respeita a RLS de todas as tabelas juntadas; custo de `embed` aparece no consumo.
+- [ ] **Onda 2 · Minha lista e regras** (Claude Code, #151 e #152): com IA real, "acompanha a Nvidia", "tira a Renner da lista" e "sempre que for Padaria, é Mercado"; a regra não reclassifica gastos antigos sem pedir.
 - [ ] **Resumos do Hoje** (Codex, `feat/hoje-resumos`): conferir amostra de gastos, ordem dos limites e distribuição das metas com os módulos correspondentes em uma conta de teste. Confirmar a leitura em celular e monitor largo.
 - [ ] **Agenda de filhos** (Claude Code, PR #126, 24/11/2026): (a) regra de alternância e de mudança permanente em `src/lib/filhos/agenda.ts` (`comigoNo`); (b) feriados móveis (Páscoa) e a regra do feriado colado; (c) RLS e S-05 da migração `20261124020001`; (d) Desfazer das ações (`ActionCard`: ajuste novo apaga, ajuste existente volta o valor anterior).
 - [ ] **Compras** (Claude Code, PR #124, publicado em 23/11/2026): (a) heurísticas de `src/lib/compras/pedidos.ts` (número, situação, previsão, rastreio, loja) contra e-mails reais; (b) `/api/compras` só com o token da sessão e termos bloqueados; (c) o bloco do `/api/chat` só carrega com pergunta sobre pedidos.

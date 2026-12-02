@@ -1,5 +1,13 @@
 # GaDu · Changelog
 
+## 02/12/2026 · Onda 2 · 6 frentes em paralelo (Claude Code)
+- **Conversa por voz mais fluida (#154):** a voz natural começa na 1ª frase (até 2 trechos sintetizados à frente), etapas Ouvindo, Entendendo, Pensando, Falando e Sua vez. Na confirmação, "Ouça a pergunta…" enquanto o microfone está fechado e "Pode falar: sim ou não" quando abre; bipe opcional. Contagem de envio de 3 s para 1,2 s.
+- **Minha lista de investimentos (#152):** buscar por código ou nome, incluir e tirar com Desfazer, ou "acompanha a Nvidia" / "tira a Renner da lista". Até 30 papéis por pessoa. Migração `20261130130001_invest_lista.sql` aplicada; `INVESTIMENTOS_LISTA_ENABLED`.
+- **Regras do Financeiro (#151):** "sempre que for Padaria, é Mercado". Sugestão depois de reclassificar e ações `regra_criar` / `regra_remover`. Migração `20261130140001_fin_regras.sql` aplicada; `FINANCE_REGRAS_ENABLED`.
+- **Metas · recomendações (#149):** "o que priorizo nas metas?" responde com o ritmo e o prazo reais de cada meta.
+- **Busca por significado (#153):** as mensagens das conversas entram no índice; perguntas de lembrança citam data e conversa; "Buscar por assunto" na Memória. O custo dos embeddings entra no orçamento (tipo `embed`). Migração `20261130150001_busca_significado.sql` aplicada; `BUSCA_SIGNIFICADO_ENABLED`.
+- **3D · veredito de impressão (#150):** um veredito só, furo abaixo de 0,4 mm, ponte sem apoio, medida pedida x gerada (corrige sozinho) e "Abrir no Bambu Studio".
+
 ## 29/11/2026 · Onda 1 · 5 frentes em paralelo (Claude Code)
 - **Investimentos · Sinais (#143):** 21 papéis em três grupos: Acompanhados, IA (EUA) e Brasil. Dados do Yahoo Finance, com a brapi de reserva na B3. Quatro analistas (Tendência, Momento, Força relativa, Risco) dão Compra/Manter/Venda com motivos. Backtest walk-forward com custo de 0,1%, que mostra quando a regra perde de comprar e segurar. Rota `/api/investimentos/sinais` (`INVESTIMENTOS_SINAIS_ENABLED`) e perguntas na conversa. Só sinais de preço; a tela avisa que não é recomendação.
 - **Consumo de IA por pessoa (#141):** uso por tipo em Ajustes (`/api/usage/detalhe`) e painel do administrador (`/api/admin/consumo`). Só leitura.
