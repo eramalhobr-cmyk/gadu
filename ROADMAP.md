@@ -593,7 +593,8 @@ Tudo o que dá para fazer tocando no app precisa dar para fazer pela conversa. A
 ### UX-8 · Enxugar telas (crítica de 03/12/2026 em [docs/design/critica-2026-12-03.md](docs/design/critica-2026-12-03.md))
 - [x] P0 só CSS e texto: palco da Conversa sem caixa branca; dica do Hoje certa no computador; tirar "brapi" da tela; frases de Dieta, Investimentos e 3D em Mais (aprovado pelo Eduardo em 03/12)
 - [x] P1 (aprovado pelo Eduardo em 03/12): Hoje mais curto (um aviso do Google, botões com ação); Financeiro com abas logo abaixo do saldo e conta paga sem risco; Investimentos com um aviso e cartões simples; motores e limites de IA recolhidos em Configurações; abas sem quebra a 390 px
-- [ ] Sobra: um erro só em Investimentos quando a fonte cai; avatar flutuante do computador sem cobrir cartões; validar no aparelho
+- [x] Aviso único em Investimentos quando a fonte cai, com nova tentativa sem trocar de aba (desenvolvido; validar no CI e no aparelho)
+- [ ] Avatar flutuante do computador sem cobrir cartões; validar no aparelho
 
 ### UX-7 · Visual, navegação e palco de voz (aprovado pelo Eduardo em 23/11/2026, 14:06) · Cursor (Grok Bot)
 Proposta completa (17 itens), com o levantamento das skills de design no GitHub, na Page "GaDu: revisão de UX e proposta visual". Ordem combinada:

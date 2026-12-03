@@ -1032,6 +1032,52 @@ describe("app com login", () => {
     await p.getByRole("button", { name: "Abrir no Bambu Studio" }).waitFor();
     await p.context().close();
   });
+  test("Investimentos mostra um único aviso de dados e tenta novamente sem trocar de aba", async () => {
+    const p = await page(PHONE);
+    let falha = true;
+    const pedidos = { sugestoes: 0, sinais: 0, cotacoes: 0 };
+    const resposta = (chave, dados) => (r) => {
+      pedidos[chave]++;
+      return r.fulfill(falha ? { status: 503, json: { error: "falha" } } : { json: dados });
+    };
+    try {
+      await p.route("**/api/investimentos/lista", (r) => r.fulfill({ json: { itens: [] } }));
+      await p.route("**/api/investimentos/fundos", (r) => r.fulfill({ status: 404, json: {} }));
+      await p.route("**/api/investimentos/nota", (r) => r.fulfill({ status: 404, json: {} }));
+      await p.route("**/api/investimentos/sugestoes", resposta("sugestoes", {
+        base: "acompanhados", indisponiveis: [], fundos: 0,
+        itens: [{ tipo: "acao", id: "TEST3", nome: "Papel de teste", acao: "manter", fonte: "Teste",
+          horario: "2026-12-03T15:00:00Z", motivos: [], confianca: 60, mudou: false }],
+      }));
+      await p.route("**/api/investimentos/sinais?*", resposta("sinais", {
+        grupo: "acompanhados", referencias: [], itens: [], indisponiveis: [],
+      }));
+      await p.route("**/api/investimentos", resposta("cotacoes", {
+        cotacoes: [{ ticker: "LREN3", preco: 12, dia: 2, horario: "2026-12-03T15:00:00Z", periodos: [], perdaMaxima63: null }],
+      }));
+      await p.goto(`${BASE}/app?tab=investimentos`);
+      const tela = p.locator("#conteudo");
+      await tela.getByText("Variação por pregões", { exact: true }).click();
+      const aviso = tela.getByRole("alert");
+      await aviso.getByText("Alguns dados de mercado estão indisponíveis.", { exact: false }).waitFor();
+      await tela.getByText("Cotação indisponível", { exact: true }).first().waitFor();
+      await tela.getByText("Calculando as sugestões…", { exact: true }).waitFor({ state: "hidden" });
+      await tela.getByText("Calculando sinais…", { exact: true }).waitFor({ state: "hidden" });
+      assert.equal(await aviso.count(), 1);
+      assert.equal(await tela.getByRole("button", { name: "Tentar de novo", exact: true }).count(), 1);
+      falha = false;
+      await aviso.getByRole("button", { name: "Tentar de novo" }).click();
+      await aviso.waitFor({ state: "hidden" });
+      await tela.getByText("TEST3", { exact: true }).waitFor();
+      await tela.getByText("R$ 12,00", { exact: true }).waitFor();
+      assert.ok(Object.values(pedidos).every((n) => n >= 2), JSON.stringify(pedidos));
+      assert.equal(await tela.getByRole("tab", { name: "Acompanhados" }).getAttribute("aria-selected"), "true");
+      assert.equal(await overflowX(p), 0);
+    } finally {
+      await p.context().close();
+    }
+  });
+
   test("Investimentos: Minha lista é a primeira aba, busca e inclui por toque, tira com Desfazer e aceita cartão da conversa", async () => {
     const p = await page(PHONE);
     let itens = [{ id: "00000000-0000-4000-8000-0000000000c1", ticker: "LREN3", nome: "Lojas Renner", mercado: "B3", created_at: "2026-11-30T00:00:00Z" }];
