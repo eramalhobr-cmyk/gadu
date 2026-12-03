@@ -12,6 +12,7 @@ O Eduardo escolheu 3 de 6 ideias novas (itens 2, 5 e 6) e pediu "fazer, testar e
 - **Mandar para o GaDu:** `share_target` (POST multipart) → `public/sw.js` guarda texto e até 5 arquivos no cache `gadu-compartilhar` e abre `/app?tab=financeiro&acao=compartilhado`; o `LerBoleto` lê e apaga. Sem service worker ativo, `/compartilhar` só abre o leitor vazio (não lê nada). Leitura em `src/lib/finance/boleto.ts` (Febraban: mod10/mod11, fator de vencimento com o ciclo novo de 22/02/2025; convênio; BR Code com CRC16). Foto: `BarcodeDetector` do navegador (ITF e QR), sem enviar a imagem.
 - **Assinaturas:** `src/lib/finance/assinaturas.ts` (catálogo de serviços, grupo "Assinaturas", repetição em 3 meses com valor parecido; aumento > 2% e > R$ 1; repetidos por tipo). Rota `/api/finance/assinaturas`, painel `FinAssinaturas` em Contas e intenção `assinaturas` no Core.
 - **Custo da parte com IA (espera o ok do Eduardo):** ler comprovante, extrato em PDF e receita por IA de imagem, com o tipo `vision` do orçamento que a Dieta já usa. Estimativa: cerca de US$ 0,005 a 0,01 por imagem com um modelo pequeno (perto de US$ 0,30 por mês com 1 envio por dia); PDF de extrato com várias páginas, cerca de US$ 0,02 a 0,05 cada.
+- **Publicado:** PR #165, merge `66b7c02`, CI verde, deploy de produção READY; conferido em produção o manifesto (atalhos e `share_target`), 401 da rota de assinaturas sem sessão e o 303 de `/compartilhar`.
 - Sobra: validar no aparelho (Android); a leitura por IA, depois do ok.
 
 ## 03/12/2026 · 10:20 · Claude Code · UX-8: telas mais enxutas
