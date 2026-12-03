@@ -40,7 +40,7 @@ Pedido do Eduardo: no mínimo 5 frentes em paralelo, cada uma até a publicaçã
 | Health Connect (Android) e Apple Health (iOS) | conversa à parte |
 | Validar no aparelho: foto do prato, push da dose, PDF | no aparelho |
 
-### Investimentos · sugestões diárias (03/12/2026)
+### Investimentos · sugestões diárias · publicado em 03/12/2026 (#159, #160, #161)
 Pedido do Eduardo: incluir e tirar ações por voz; sugestão diária de comprar, vender ou manter para ações e fundos, inclusive do Itaú. Só sugestão: ele aplica no Itaú; o GaDu não envia ordem nem move dinheiro.
 
 | Item | Situação |
@@ -48,15 +48,34 @@ Pedido do Eduardo: incluir e tirar ações por voz; sugestão diária de comprar
 | ~~Incluir e tirar ações da lista por voz, em qualquer tela (também no Financeiro)~~ | já existia (#152); frases "inclui… nas minhas ações" e "exclui… das minhas ações" |
 | ~~Sugestões de hoje das ações: comprar, manter ou vender, o que mudou desde ontem~~ | painel em Investimentos, cartão no Hoje, pergunta por voz (sem banco novo, sem custo) |
 | ~~Fundos (CVM, inclusive Itaú): buscar, acompanhar e sugerir aplicar mais, manter ou resgatar; por voz~~ | publicado (#160), migração `invest_fundos` aplicada |
-| ~~Nota diária por IA no briefing (debate de 4 analistas + gestor)~~ | aprovada pelo Eduardo (03/12); tabela `invest_notas`, agendador nos dias úteis |
+| ~~Nota diária por IA no briefing (debate de 4 analistas + gestor)~~ | publicado (#161), migração `invest_notas` aplicada; liga/desliga por pessoa em Ajustes (ligado por padrão); 1ª nota em 04/12 |
+| Conferir a 1ª nota (04/12) e o custo real em Consumo depois de uma semana | Eduardo / qualquer IA |
+| Validar no aparelho: Sugestões de hoje, aba Meus fundos, Nota do dia, botão em Ajustes, "acompanha o fundo Itaú DI" por voz | no aparelho |
 
 ### Onda 2 · o que sobrou
 | Frente | Depende de |
 |---|---|
 | ~~Textos sem cara de IA (unslop): guias, teste de textos e fala sem muletas~~ | publicado (#155) |
 | Regra de estilo no prompt do chat (sem elogio de abertura, sem "vale lembrar", sem emoji) | decisão do Eduardo |
-| Investimentos · dados fundamentais de fonte confiável e teste mais longo, depois nota diária no briefing com teto | aprovação (custo) |
+| ~~Investimentos · nota diária no briefing com teto~~ | publicado (#161) |
+| Investimentos · dados fundamentais de fonte confiável e backtest mais longo | aprovação (custo da fonte) |
 | Rascunho de resposta no Gmail, com aprovação | permissão no Google Cloud |
+
+### Frentes livres para evoluir em paralelo (03/12/2026)
+Cada linha é independente: uma IA por linha, uma branch e um PR. Antes de começar, registre a frente em "Em andamento" no [HANDOFF](docs/HANDOFF.md). Risco: **A** = alto (banco, custo, auth: aprovação do Eduardo a cada passo), **B** = baixo.
+
+| Frente | Risco | Onde mexe (principal) | Observação |
+|---|---|---|---|
+| Investimentos · alertas de preço e variação (opt-in, por push) | A (tabela nova) | `src/lib/investimentos/`, `/api/cron/*`, Ajustes | reaproveitar `carregarSinais` e o push do `cron/tick` |
+| Investimentos · proventos e comparação com benchmark na Minha lista | B | `src/lib/investimentos/analise.ts`, `InvestListaPainel` | só dados públicos (Yahoo/brapi) |
+| Meus fundos · taxas e come-cotas na análise (cadastro da CVM tem taxa de administração) | B | `src/lib/investimentos/fundos/cvm.ts`, `analise.ts` | hoje a análise ignora taxa e imposto |
+| Regra de estilo no prompt do chat (sem elogio de abertura, sem emoji) | B | `src/lib/prompt.ts` | precisa da decisão do Eduardo sobre o texto |
+| Dieta · Health Connect / Apple Health | A | `src/lib/dieta/` | conversa à parte com o Eduardo |
+| Rascunho de resposta no Gmail, com aprovação | A (permissão Google) | `src/lib/google.ts`, ações do chat | precisa liberar escopo no Google Cloud |
+| Lacunas do "Tudo por voz" (FEATURE_MATRIX, seção 11) | B | `src/lib/acoes.ts`, `acoes-resolver.ts`, `ActionCard.tsx` | ver arquivos de conflito abaixo |
+| Validação no aparelho (checklist do celular) | B | só `docs/` | o Eduardo roda; a IA registra |
+
+**Arquivos de conflito** (mexidos por quase toda frente; faça PR pequeno e rebase antes do merge): `src/app/api/chat/route.ts`, `src/lib/acoes.ts`, `src/lib/acoes-resolver.ts`, `src/lib/chat-actions.ts`, `src/components/ActionCard.tsx`, `vercel.json`, `package.json` (glob dos testes), `supabase/tests/30_isolamento.test.sql` e `85_s05*.sql` (contagens), `CHANGELOG.md`, `ROADMAP.md`, `docs/HANDOFF.md`. Migração nova: use um carimbo `AAAAMMDDHHMMSS` diferente do da outra IA.
 
 ### Onda 3 · decisões ou arquivos do Eduardo
 - Segurança: senhas vazadas (painel do Supabase) e S-09 (plano Pro ou cópia agendada); S-08 organizações.
@@ -64,7 +83,7 @@ Pedido do Eduardo: incluir e tirar ações por voz; sugestão diária de comprar
 - Spotify, logo novo, Casa Inteligente (adiada).
 
 ### Sempre em paralelo (no aparelho)
-- Checklist do celular: transcrição na nuvem, Lembretes, Financeiro por voz, Investimentos, Voltar do Android, Gmail. Onda 2: conversa por voz (tempo até a 1ª palavra, confirmação), Minha lista, regra do Financeiro, Buscar por assunto, veredito do 3D.
+- Checklist do celular: transcrição na nuvem, Lembretes, Financeiro por voz, Investimentos (Sugestões de hoje, Meus fundos, Nota do dia), Voltar do Android, Gmail. Onda 2: conversa por voz (tempo até a 1ª palavra, confirmação), Minha lista, regra do Financeiro, Buscar por assunto, veredito do 3D.
 
 ## Próximo ciclo · painéis e acompanhamento
 

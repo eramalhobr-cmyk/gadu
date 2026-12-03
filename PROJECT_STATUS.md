@@ -1,5 +1,7 @@
 # GaDu · Situação do projeto
 
+**Investimentos (03/12/2026):** publicados as Sugestões de hoje (comprar, manter ou vender, com o que mudou desde ontem; #159), Meus fundos da CVM, inclusive do Itaú (aplicar mais, manter ou resgatar contra CDI ou Ibovespa; #160) e a Nota do dia por IA, com debate de 4 analistas e um gestor (#161). Migrações `invest_fundos` e `invest_notas` aplicadas. A nota tem liga/desliga em Ajustes (ligada) e a 1ª sai em 04/12. Só sugestão: o GaDu não envia ordem nem move dinheiro. **Ponto de retomada:** conferir a 1ª nota e o custo em Consumo; validar no aparelho; frentes livres em [ROADMAP](ROADMAP.md) ("Frentes livres para evoluir em paralelo"). [Detalhes](docs/INVESTIMENTOS.md).
+
 **Dieta (03/12/2026):** acompanhamento para quem usa remédio GLP-1, com doses, rodízio, estoque, refeições (com foto do prato), peso e medidas, fotos de antes e depois, sintomas, atividade, lembrete de dose e PDF para o médico. Tudo por voz. Publicada (#157), migração `dieta` aplicada (9 tabelas e bucket privado). Falta validar no aparelho. [Detalhes](docs/FEATURE-DIETA.md).
 
 **Onda 2 (02/12/2026):** publicadas a conversa por voz mais fluida, Minha lista de investimentos, regras do Financeiro, recomendações das metas, busca por significado nas conversas e o veredito de impressão do 3D. Três migrações aplicadas (`invest_lista`, `fin_regras`, `busca_significado`). Falta validar no aparelho. [Prioridades](ROADMAP.md).
@@ -204,6 +206,7 @@ Só documentação, sem mudança de código. Leitura de todos os `.md` e revisã
 - Adiado por decisão do Eduardo: Casa Inteligente. Depois: 3D-3.
 
 ## Ponto de retomada (para qualquer agente)
+0. **Investimentos (03/12/2026 09:36, Claude Code):** #159, #160 e #161 publicados (merges `a9efcc5`, `dd4b3d4`, `e468dd9`), migrações `20261203120001_invest_fundos` e `20261203140001_invest_notas` aplicadas. Nada em andamento. Próximo: conferir a nota de 04/12 e o custo; validar no aparelho; para trabalhar em paralelo, escolha uma linha das "Frentes livres" do [ROADMAP](ROADMAP.md) e registre em "Em andamento" no [HANDOFF](docs/HANDOFF.md).
 0. **Simulador de salário, evolução (23/11/2026 19:09, Cursor):** **publicado** (PR #116, merge `ed9a20f`). Próximo passo: conferir a tela a 390 px e 412 × 915 e dizer a frase por voz com pessoa logada.
 0. **Comece por [AGENTS.md](AGENTS.md) e [docs/HANDOFF.md](docs/HANDOFF.md)** (22/11/2026): regras comuns às IAs, diário de sessões e lista "A revisar por outra IA".
 0. **Tudo por voz, lacunas (23/11/2026, Claude Code):** PR A (#47, merge `3eed4eb`, 05:49, publicado) fechou tarefa cancelar, reabrir e editar e lembrete adiar. PR B (#48, merge `7db56d4`, 06:02, publicado) fechou conta desmarcar e valor do mês, gasto editar e apagar, evento editar e apagar. PR C (#49, merge `d3c9955`, 06:14, publicado) fechou meta pausar, retomar, arquivar e editar e projeto editar e arquivar. PR D (#50, merge `4a7f9c3`, 06:32, publicado) fechou memória aprovar, recusar e esquecer, nova conversa e navegação por voz. Lacunas que restam na seção 11 da matriz: agentes, criar conta e salário do Financeiro, apagar registro de meta, abrir conversa anterior e alguns ajustes.

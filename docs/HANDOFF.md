@@ -1,5 +1,24 @@
 # GaDu · Diário de bordo entre IAs
 
+## 03/12/2026 · 09:36 · Claude Code · Investimentos publicados e casa arrumada para IAs em paralelo
+
+**Situação:** nada em andamento do Claude Code. Tudo abaixo está no ar, com CI verde e deploy de produção pronto.
+- **PRs:** #159 sugestões de hoje (`a9efcc5`), #160 Meus fundos (`dd4b3d4`), #161 Nota do dia (`e468dd9`).
+- **Migrações aplicadas e conferidas:** `20261203120001_invest_fundos.sql` e `20261203140001_invest_notas.sql` (RLS ligada, pessoa só lê e apaga, sem escrita direta; `anon` sem acesso).
+- **Agendadores (`vercel.json`):** `/api/cron/fundos` (cotas da CVM) e `/api/cron/invest-nota` (dias úteis, 9h a 11h50 UTC). Ambos exigem `CRON_SECRET`.
+- **Interruptores:** `INVESTIMENTOS_SINAIS_ENABLED` liga o pacote; `INVESTIMENTOS_LISTA_ENABLED`, `INVESTIMENTOS_FUNDOS_ENABLED` e `INVESTIMENTOS_NOTA_ENABLED` em `0` desligam cada parte para todos. Por pessoa: Ajustes › Notificações › "Nota diária de investimentos (IA)" (ligada por padrão; `profiles.settings.investNota.enabled`).
+- **Custo:** a nota reserva US$ 0,03 por pessoa e dia como `summary`, liquida no custo real e libera se falhar. Sem dado novo, não chama a IA. Aprovado até US$ 4,50/mês por pessoa; o esperado é bem menos.
+- **Rede:** CVM (`dados.cvm.gov.br`), Yahoo e brapi, só no servidor.
+- **Próximo:** conferir a 1ª nota em 04/12 e o custo em Consumo depois de uma semana; validar no aparelho (ver "A revisar").
+
+### Como evoluir em paralelo com outra IA
+1. Leia AGENTS.md, este arquivo e o ROADMAP. Escolha **uma** linha em "Frentes livres para evoluir em paralelo" (ROADMAP).
+2. Registre a frente em "Em andamento" abaixo **antes** de criar a branch: IA, branch e arquivos que vai mexer.
+3. Uma branch e um PR por frente, a partir do `main` atualizado. Não mexa em arquivo listado por outra IA em "Em andamento".
+4. **Arquivos de conflito** (quase toda frente toca): `src/app/api/chat/route.ts`, `src/lib/acoes.ts`, `src/lib/acoes-resolver.ts`, `src/lib/chat-actions.ts`, `src/components/ActionCard.tsx`, `vercel.json`, `package.json` (glob dos testes), `src/app/desktop.css`, `supabase/tests/30_isolamento.test.sql` e `85_s05*.sql` (listas e contagens), `CHANGELOG.md`, `ROADMAP.md`, este arquivo. Faça mudanças pequenas nesses arquivos, atualize do `main` antes do merge e resolva o conflito somando as duas partes.
+5. **Migração:** carimbo `AAAAMMDDHHMMSS` único (combine o horário no "Em andamento"); toda tabela nova entra em `30_isolamento` e, se tiver escrita, nas políticas S-05. Banco, auth e custo novo seguem alto risco: só com aprovação do Eduardo.
+6. Ao terminar: AGENTS.md seção 9 (ROADMAP, CHANGELOG, PROJECT_STATUS, FEATURE_MATRIX, HANDOFF) e tire sua linha de "Em andamento".
+
 ## 03/12/2026 · Claude Code · Nota diária por IA e fundos publicados
 
 Eduardo aprovou o merge do #160 e a migração `invest_fundos` (aplicada) e a nota diária com debate de analistas.
@@ -109,6 +128,7 @@ Este é o caderno de passagem de bastão entre as IAs que programam o GaDu (Clau
 ## Em andamento (atualize ao começar e ao terminar)
 | Frente | IA | Branch | Situação |
 |---|---|---|---|
+| Investimentos (sugestões, Meus fundos, Nota do dia) | Claude Code | — | **Tudo publicado** em 03/12 (#159, #160, #161; migrações aplicadas). Falta: 1ª nota em 04/12, custo em Consumo e validação no aparelho. Livre para outra IA evoluir (ver "Frentes livres" no ROADMAP) |
 | Ciclo de novembro: Lista de compras, Compras e Agenda de filhos | Claude Code (e Codex na Lista) | — | **Tudo publicado** (#123, #124, #126, #127, #128). Falta: validação no aparelho (Voltar do Android, App do Gmail, Agenda por voz com a IA real) e Compras com Gmail real |
 | Ciclo UX (UX-1 a UX-4) e Tudo por voz | Cursor (Grok Bot) e Claude Code | — | **UX-4 (PRs #52 a #55) e UX-5 (PRs #58 a #60) publicados em 23/11 pelo Claude Code**; UX-1 a UX-3 e Tudo por voz **publicados** (PRs #34, #35, #36, #38, #39, #42 em 22/11; lacunas da matriz fechadas em 23/11 pelos PRs #47 a #50). Próximo: validar com a IA real e no aparelho, lacunas que restam na seção 11 e UX-6 |
 | Financeiro: simulador de salário | Claude Code | `feat/financas-simulador-bruto-liquido` (worktree `/workspace/gadu-simulador`) | básico **publicado** em 23/11 (PR #63). Ampliação (outras deduções, benefícios, 13º, férias, voz sem modelo) **publicada** em 23/11 às 19:09 (PR #116, merge `ed9a20f`, CI verde, deploy conferido). Falta tela em aparelho e a frase por voz com pessoa logada |
@@ -121,6 +141,9 @@ Este é o caderno de passagem de bastão entre as IAs que programam o GaDu (Clau
 
 ## A revisar por outra IA
 Marque `[x]` quando revisar e anote quem revisou, a data e o resultado.
+- [ ] **Nota do dia** (Claude Code, #161): (a) regras e prompts em `src/lib/investimentos/nota/debate.ts` (nada de preço ou notícia inventada, nunca "compre agora", dado não vira instrução); (b) reserva, liquidação e liberação do orçamento em `nota/gerar.ts` e `/api/cron/invest-nota`; (c) RLS de `invest_notas` (pessoa só lê e apaga); (d) qualidade e custo da 1ª nota real em 04/12; (e) Nota do dia e o botão em Ajustes a 390 px.
+- [ ] **Meus fundos** (Claude Code, #160): (a) leitor da CVM em `src/lib/investimentos/fundos/cvm.ts` (só o host da CVM, limites de tamanho e de linhas); (b) RLS de `invest_fundos` e `invest_fundo_cotas`; (c) "acompanha o fundo Itaú DI" por voz com a IA real; (d) aba Meus fundos a 390 px.
+- [ ] **Sugestões de hoje** (Claude Code, #159): regras de comprar, manter e vender em `src/lib/investimentos/sugestoes.ts` e o aviso "só sugestão" na tela e na fala.
 - [ ] **Onda 2 · voz fluida** (Claude Code, #154): `src/lib/voz/fila-fala.ts` e `fluxo-voz.ts`. No aparelho: tempo até a 1ª palavra, se a fala não corta entre trechos e se a confirmação deixa claro quando o microfone abre.
 - [ ] **Onda 2 · busca por significado** (Claude Code, #153): o agendador não indexa dado sensível nem termos bloqueados; `busca_significado` respeita a RLS de todas as tabelas juntadas; custo de `embed` aparece no consumo.
 - [ ] **Onda 2 · Minha lista e regras** (Claude Code, #151 e #152): com IA real, "acompanha a Nvidia", "tira a Renner da lista" e "sempre que for Padaria, é Mercado"; a regra não reclassifica gastos antigos sem pedir.
