@@ -83,7 +83,7 @@ export function InvestHojeCard({ onOpen }: { onOpen: () => void }) {
   const r = resumir(s.dados.itens);
   const destaque = s.dados.itens.find((i) => i.mudou) ?? s.dados.itens.find((i) => i.acao === "venda") ?? s.dados.itens.find((i) => i.acao === "compra");
   return (
-    <div className="prog-goals"><button className="prog-goal" onClick={onOpen} aria-label="Abrir Investimentos">
+    <div className="prog-goals"><button className="prog-goal" onClick={onOpen} aria-label="Abrir as sugestões de investimentos">
       <span className="s"><Icon name="coin" size={14} /> Investimentos hoje</span>
       <span className="t">{destaque ? fraseSugestao(destaque) : "Nada mudou desde ontem."}</span>
       <span className="s">{linhaResumo(r)} · sugestão automática</span>
