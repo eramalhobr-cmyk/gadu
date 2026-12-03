@@ -101,7 +101,7 @@ export function blocoSugestoes(itens: readonly Sugestao[] | null, agora: number,
   if (itens === null) return `\n\nSugestões de investimentos de hoje: indisponíveis agora. Diga isso, sem estimar nada. ${regras}`;
   const atuais = ordenarSugestoes(itens.filter((s) => recente(s, agora)));
   const velhos = itens.filter((s) => !recente(s, agora)).map(rotulo);
-  const origem = base === "acompanhados" ? "papéis acompanhados pelo app (a lista da pessoa está vazia)" : base === "fundos" ? "fundos da pessoa" : base === "tudo" ? "lista de ações e fundos da pessoa" : "lista de ações da pessoa";
+  const origem = base === "acompanhados" ? "papéis acompanhados pelo app (a lista da pessoa está vazia)" : base === "fundos" ? "fundos da pessoa" : base === "tudo" ? "ações e fundos da pessoa" : "lista de ações da pessoa";
   if (!atuais.length) return `\n\nSugestões de investimentos de hoje (${origem}): sem dados atuais verificados${velhos.length ? ` (${velhos.join(", ")})` : ""}. Diga isso e não estime nada. ${regras}`;
   const linhas = atuais.map((s) => {
     const t = TEXTO_SUGESTAO[s.tipo];

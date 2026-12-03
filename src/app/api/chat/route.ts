@@ -2,7 +2,7 @@ import { blocoPesquisa, pedePesquisaInvestimentos } from "@/lib/investimentos/pe
 import { blocoSinais, pedeSinais } from "@/lib/investimentos/chat-sinais";
 import { blocoSugestoes, pedeSugestoes } from "@/lib/investimentos/sugestoes";
 import { contextoLista, juntarAtivos } from "@/lib/investimentos/lista-chat";
-import { listaEnabled, sinaisEnabled } from "@/lib/investimentos/flag";
+import { fundosEnabled, listaEnabled, sinaisEnabled } from "@/lib/investimentos/flag";
 import { z } from "zod";
 import { capturarErroServidor } from "@/lib/telemetria/capturar";
 import { resolveAcoes } from "@/lib/acoes-resolver";
@@ -395,16 +395,33 @@ export async function POST(request: Request) {
           ? await contextoLista(supabase, user.id, message, (t) => isSensitive(t) || Boolean(blockedTerm(t, blocked))).catch(() => null)
           : null;
         // Bloco próprio (fora de pesquisaBlock): a pesquisa de mercado é só leitura e descartaria as ações da lista.
-        const listaBlock = lista?.bloco ?? "";
+        let listaBlock = lista?.bloco ?? "";
+        // Meus fundos: quando a mensagem fala de fundos, o GaDu vê a lista (CNPJ, nome, classe) para responder e propor incluir ou tirar.
+        if (fundosEnabled() && pode(agente, "financas")) {
+          const { falaDeFundos, blocoFundos } = await import("@/lib/investimentos/fundos/fundos");
+          if (falaDeFundos(message)) {
+            const { carregarFundos } = await import("@/lib/investimentos/fundos/db");
+            const bloqF = (t: string) => isSensitive(t) || Boolean(blockedTerm(t, blocked));
+            const fs = await carregarFundos(supabase, user.id).catch(() => null);
+            listaBlock += blocoFundos(fs ? fs.filter((f) => !bloqF(f.nome) && !bloqF(f.cnpj)) : null);
+          }
+        }
         // Sugestões de hoje ("o que faço com minhas ações hoje?"): comprar, manter ou vender por papel, com o que mudou desde ontem.
         // Só leitura: o bloco proíbe ordens e ações do app; quando entra, substitui o bloco de sinais (mesmos números, menos texto).
         const querSugestoes = sinaisEnabled() && pode(agente, "financas") && !lista?.mudar && pedeSugestoes(message);
         if (querSugestoes) {
           const bloq = (t: string) => isSensitive(t) || Boolean(blockedTerm(t, blocked));
-          const sug = await import("@/lib/investimentos/sugestoes-carga")
-            .then(({ carregarSugestoesAcoes }) => carregarSugestoesAcoes(supabase, user.id, { lista: listaEnabled(), brapiToken: process.env.BRAPI_TOKEN || undefined, bloqueado: bloq }))
-            .catch(() => null);
-          pesquisaBlock += blocoSugestoes(sug?.itens ?? null, Date.now(), sug?.base ?? "lista");
+          const [sug, fun] = await Promise.all([
+            import("@/lib/investimentos/sugestoes-carga")
+              .then(({ carregarSugestoesAcoes }) => carregarSugestoesAcoes(supabase, user.id, { lista: listaEnabled(), brapiToken: process.env.BRAPI_TOKEN || undefined, bloqueado: bloq }))
+              .catch(() => null),
+            fundosEnabled()
+              ? import("@/lib/investimentos/fundos/carga").then(({ carregarSugestoesFundos }) => carregarSugestoesFundos(supabase, user.id, { bloqueado: bloq })).catch(() => null)
+              : null,
+          ]);
+          const fundosSug = fun?.itens ?? [];
+          const itensSug = sug ? [...sug.itens, ...fundosSug] : fundosSug.length ? fundosSug : null;
+          pesquisaBlock += blocoSugestoes(itensSug, Date.now(), fundosSug.length ? (sug ? "tudo" : "fundos") : (sug?.base ?? "lista"));
         }
         const ativosSinais = sinaisEnabled() && pode(agente, "financas") && !lista?.mudar && !querSugestoes ? juntarAtivos(pedeSinais(message), lista?.ativos ?? []) : null;
         if (ativosSinais) {
@@ -566,7 +583,8 @@ export async function POST(request: Request) {
         if (financeEnabled() && financeRegrasEnabled() && pode(agente, "financas")) acoesOk = acoesPermitidas(agente, completarRegra(acoesOk, pedidoRegra(message)));
         if (acoesOk.length) {
           const { actions, misses } = await resolveAcoes(supabase, user.id, acoesOk, {
-            investLista: listaEnabled(), dieta: dietaEnabled(), buscarAtivo: (q) => import("@/lib/investimentos/lista-provedor").then(({ resolverAtivo }) => resolverAtivo(q, { brapiToken: process.env.BRAPI_TOKEN || undefined })),
+            investLista: listaEnabled(), dieta: dietaEnabled(),
+            investFundos: fundosEnabled(), catalogoFundos: () => import("@/lib/investimentos/fundos/cvm").then(({ carregarCatalogo }) => carregarCatalogo()), buscarAtivo: (q) => import("@/lib/investimentos/lista-provedor").then(({ resolverAtivo }) => resolverAtivo(q, { brapiToken: process.env.BRAPI_TOKEN || undefined })),
             listaCompras: listaComprasEnabled(), agendaFilhos: agendaFilhosEnabled(), goals: goalsEnabled(), finance: financeEnabled(), regras: financeRegrasEnabled(), modeling3d: modeling3dEnabled(),
             // Agenda do Google só para achar o evento pelo nome (token da própria pessoa, só no servidor).
             calendar: async (from, to) => events(await accessToken(supabase, user.id), from, to),

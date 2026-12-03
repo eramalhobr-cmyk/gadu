@@ -5,6 +5,9 @@
 - **Minha lista por voz:** novas frases de exemplo ("inclui a Vale nas minhas ações", "exclui a Petrobras das minhas ações"); funciona em qualquer tela, inclusive no Financeiro.
 - Roadmap: #155 marcado como publicado.
 
+## 03/12/2026 · Investimentos · meus fundos (Claude Code, em PR)
+- **Meus fundos:** buscar fundos (inclusive do Itaú) no cadastro aberto da CVM, acompanhar até 20 e receber a sugestão diária de aplicar mais, manter ou resgatar, contra o CDI (ou o Ibovespa, nos fundos de ações). Aba em Investimentos, nas Sugestões de hoje e no cartão do Hoje; por voz ("acompanha o fundo Itaú DI"). Agendador `/api/cron/fundos` baixa os informes da CVM. Migração `20261203120001_invest_fundos.sql` (aguarda aprovação); `INVESTIMENTOS_FUNDOS_ENABLED`. Sem custo novo.
+
 ## 03/12/2026 · Dieta (Claude Code)
 - **Dieta para quem usa remédio GLP-1 (#157):** doses com rodízio de locais e próxima dose, curva estimada do remédio, estoque e custo, refeições por texto, favoritos e foto do prato (estimativa pela IA; a foto não é guardada), metas de proteína, água e fibra, peso e medidas com IMC e meta em Metas, fotos de antes e depois em pasta privada, sintomas com alerta, atividade manual, sequências e conquistas, lembrete de dose por push e relatório em PDF para o médico. Tudo por voz (`dieta_*`), com confirmação. Cartão na tela Hoje. Migração `20261202120001_dieta.sql` aplicada (9 tabelas, bucket privado `dieta-fotos`, tipo `vision` no orçamento); `DIETA_ENABLED` e `DIETA_FOTO_IA_ENABLED`. Nome provisório "Dieta" (alternativa: "Corpo"). [Detalhes](docs/FEATURE-DIETA.md).
 

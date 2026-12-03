@@ -10,6 +10,7 @@ import { INVEST_LISTA_ATUALIZADA, LISTA_MAX, type ItemLista } from "@/lib/invest
 import { LISTA_API } from "@/lib/investimentos/lista-cliente";
 import { InvestListaPainel } from "./InvestListaPainel";
 import { SugestoesPainel } from "./InvestSugestoes";
+import { InvestFundosPainel, useMeusFundos } from "./InvestFundosPainel";
 
 const reais = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const percentual = new Intl.NumberFormat("pt-BR", { style: "percent", signDisplay: "exceptZero", maximumFractionDigits: 2 });
@@ -29,7 +30,7 @@ const SINAL: Record<SinalId, { texto: string; icone: string }> = {
 };
 
 type EstadoSinais = { estado: "carregando" } | { estado: "erro"; mensagem: string } | { estado: "ok"; dados: RespostaSinais };
-type Aba = GrupoId | "lista";
+type Aba = GrupoId | "lista" | "fundos";
 /** Minha lista: "oculta" quando o interruptor está desligado ou a tabela ainda não existe (a aba some). */
 type EstadoLista = { estado: "carregando" } | { estado: "oculta" } | { estado: "erro" } | { estado: "ok"; itens: ItemLista[]; max: number };
 
@@ -61,16 +62,21 @@ export function InvestimentosPage({ onAsk, busy }: { onAsk: (mensagem: string) =
   const [sinais, setSinais] = useState<Partial<Record<Aba, EstadoSinais>>>({});
   const [versao, setVersao] = useState(0);
   const [lista, recarregarLista] = useMinhaLista();
+  const [fundos, recarregarFundos] = useMeusFundos(versao);
   const comLista = lista.estado === "ok" || lista.estado === "erro";
   const listaCheia = lista.estado === "ok" && lista.itens.length > 0;
   // "Minha lista" é a primeira aba (e a aberta) quando tem papéis; vazia, fica no fim. Sem a tabela ou desligada, some.
-  const abas: { id: Aba; nome: string }[] = !comLista ? GRUPOS : listaCheia ? [{ id: "lista", nome: "Minha lista" }, ...GRUPOS] : [...GRUPOS, { id: "lista", nome: "Minha lista" }];
+  const abasAcoes: { id: Aba; nome: string }[] = !comLista ? GRUPOS : listaCheia ? [{ id: "lista", nome: "Minha lista" }, ...GRUPOS] : [...GRUPOS, { id: "lista", nome: "Minha lista" }];
+  // "Fundos" logo depois de Minha lista; some quando o interruptor está desligado ou a tabela ainda não existe.
+  const comFundos = fundos.estado !== "oculto" && fundos.estado !== "carregando";
+  const abas: { id: Aba; nome: string }[] = comFundos ? [...abasAcoes.slice(0, listaCheia ? 1 : 0), { id: "fundos", nome: "Fundos" }, ...abasAcoes.slice(listaCheia ? 1 : 0)] : abasAcoes;
   const padrao: Aba = listaCheia ? "lista" : "acompanhados";
   const grupo: Aba = escolhida && abas.some((a) => a.id === escolhida) ? escolhida : (lista.estado === "carregando" ? "acompanhados" : padrao);
   const chaveLista = lista.estado === "ok" ? lista.itens.map((i) => i.ticker).join(",") : "";
 
   useEffect(() => {
     const ctrl = new AbortController();
+    if (grupo === "fundos") return;
     if (grupo === "lista" && !chaveLista) { setSinais((s) => ({ ...s, lista: { estado: "ok", dados: { grupo: "lista", aviso: AVISO, fundamentos: "", referencias: [], itens: [], indisponiveis: [] } } })); return; }
     setSinais((s) => ({ ...s, [grupo]: { estado: "carregando" } }));
     fetch(`/api/investimentos/sinais?grupo=${grupo}`, { signal: ctrl.signal }).then(async (r) => {
@@ -107,6 +113,12 @@ export function InvestimentosPage({ onAsk, busy }: { onAsk: (mensagem: string) =
           ))}
         </div>
 
+        {grupo === "fundos" ? (
+          <section role="tabpanel" id="pn-inv-fundos" aria-labelledby="tab-inv-fundos" className="stack">
+            <InvestFundosPainel estado={fundos} recarregar={recarregarFundos} onAsk={onAsk} busy={busy} />
+            <ComoFuncionaFundos />
+          </section>
+        ) : (
         <section role="tabpanel" id={`pn-inv-${grupo}`} aria-labelledby={`tab-inv-${grupo}`} className="stack">
           {grupo === "lista" && lista.estado === "ok" && <InvestListaPainel itens={lista.itens} max={lista.max} />}
           {grupo === "lista" && lista.estado === "erro" && <div className="notice" role="alert">Não consegui abrir a sua lista. <button className="link-btn" onClick={recarregarLista}>Tentar de novo</button></div>}
@@ -126,6 +138,7 @@ export function InvestimentosPage({ onAsk, busy }: { onAsk: (mensagem: string) =
           <ComoFunciona />
           {grupo === "acompanhados" && <CotacoesBrapi busy={busy} onAsk={onAsk} />}
         </section>
+        )}
       </div>
     </main>
   );
@@ -188,6 +201,17 @@ function MiniGrafico({ ticker, precos, media }: { ticker: string; precos: number
       </svg>
       <figcaption className="muted small">1 ano · <span className="inv-leg-preco">preço</span>{linhaMedia && <> · <span className="inv-leg-media">média de 200 dias</span></>}</figcaption>
     </figure>
+  );
+}
+
+function ComoFuncionaFundos() {
+  return (
+    <details className="inv-como">
+      <summary>Como a sugestão do fundo é calculada</summary>
+      <p>Quatro “analistas” dão nota de -1 a +1 com a cota diária publicada pela CVM: <b>Desempenho</b> (quanto rendeu acima ou abaixo do CDI, ou do Ibovespa nos fundos de ações, em 3, 6 e 12 meses), <b>Consistência</b> (em quantos meses do ano bateu a referência), <b>Risco</b> (maior queda no ano, com faixas por classe) e <b>Fluxo</b> (dinheiro entrando ou saindo do fundo em 3 meses).</p>
+      <p>A média ponderada vira Aplicar mais (nota ≥ 0,25), Resgatar (≤ -0,25) ou Manter. Não considera taxa de administração, come-cotas, imposto nem prazo de resgate: confira no app do banco antes de decidir.</p>
+      <p>Fontes: cadastro e informe diário da CVM (dados abertos), CDI do Banco Central e Ibovespa. Resultado passado não garante resultado futuro.</p>
+    </details>
   );
 }
 

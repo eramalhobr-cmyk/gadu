@@ -12,6 +12,7 @@ import { RegraSugestao } from "./RegraSugestao";
 import { Icon } from "./ui";
 import { AJUSTE_3D_KEY, CRIAR_3D_KEY } from "@/lib/3d/ajuste-voz";
 import { desfazerInvestLista, executarInvestLista } from "@/lib/investimentos/lista-cliente";
+import { desfazerInvestFundo, executarInvestFundo } from "@/lib/investimentos/fundos/cliente";
 import { desfazerDieta, executarDieta } from "@/lib/dieta/cliente";
 
 export type Result = { ok: boolean; msg?: string; link?: string; /** Id do que foi criado (gasto, evento), para o Desfazer. */ id?: string; /** Como voltar atrás, quando dá: usado pelo aviso "Feito · Desfazer" (UX-4). */ undo?: () => Promise<Result> };
@@ -104,6 +105,7 @@ async function capture(a: ChatAction): Promise<Prep | null> {
       };
       case "termo": return () => () => back(salvarTermo(a.termo, !a.bloquear));
       case "invest_lista_adicionar": case "invest_lista_remover": return (r) => desfazerInvestLista(a, r);
+      case "invest_fundo_adicionar": case "invest_fundo_remover": return (r) => desfazerInvestFundo(a, r);
       case "dieta_registro": case "dieta_apagar": case "dieta_perfil": return (r) => desfazerDieta(a, r);
       case "lista_compra_adicionar": return (r) => (r.id ? () => desfazLista(fetch(`${listaApi}/${r.id}`, { method: "DELETE" })) : undefined);
       case "lista_compra_status": return () => () => desfazLista(patch(`${listaApi}/${a.id}`, { comprado: !a.comprado }));
@@ -190,6 +192,7 @@ async function capture(a: ChatAction): Promise<Prep | null> {
 async function execute(a: ChatAction): Promise<Result> {
   try {
     if (a.kind === "invest_lista_adicionar" || a.kind === "invest_lista_remover") return executarInvestLista(a);
+    if (a.kind === "invest_fundo_adicionar" || a.kind === "invest_fundo_remover") return executarInvestFundo(a);
     if (a.kind === "dieta_registro" || a.kind === "dieta_apagar" || a.kind === "dieta_perfil") return executarDieta(a);
     if (a.kind === "filhos_config") {
       const r = await put("/api/agenda-filhos", { ancora: a.ancora, inicio: a.inicio, fim: a.fim, feriadoSegue: a.feriadoSegue });

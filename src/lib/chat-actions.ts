@@ -7,6 +7,7 @@ import { fmtNum } from "./goals/numero.ts";
 import type { MetaDraft } from "./goals/types.ts";
 import { DESTINO_NOME, type Ajuste, type Destino } from "./acoes.ts";
 import { describeInvestLista, perguntaInvestLista, type ChatActionInvestLista } from "./investimentos/lista-acoes.ts";
+import { describeInvestFundo, perguntaInvestFundo, type ChatActionInvestFundo } from "./investimentos/fundos/acoes.ts";
 import { describeDieta, perguntaDieta, type ChatActionDieta } from "./dieta/acoes.ts";
 import { FERRAMENTA_NOME, type Ferramenta } from "./agentes/ferramentas.ts";
 import type { Categoria, Medicao } from "./goals/types.ts";
@@ -35,6 +36,7 @@ export type ChatAction =
   | { kind: "lista_compra_status"; id: string; nome: string; comprado: boolean }
   | { kind: "lista_compra_remover"; id: string; nome: string }
   | ChatActionInvestLista
+  | ChatActionInvestFundo
   | ChatActionDieta
   | { kind: "gasto"; g: GastoDraft }
   | { kind: "meta"; d: MetaDraft }
@@ -227,6 +229,7 @@ export function describe(a: ChatAction, now = new Date()): ActionView {
       return { icon: "check", proposed, done, undone: "Descartado", title: a.nome, detail: "Lista de compras", confirm, busy: "Salvando…", applied: false, open: { label: "Ver Lista de compras", view: "lista_compras" } };
     }
     case "invest_lista_adicionar": case "invest_lista_remover": return describeInvestLista(a);
+    case "invest_fundo_adicionar": case "invest_fundo_remover": return describeInvestFundo(a);
     case "dieta_registro": case "dieta_apagar": case "dieta_perfil": return describeDieta(a);
     case "gasto": {
       const [, m, d] = a.g.data.split("-");
@@ -457,6 +460,7 @@ export function actionQuestion(a: ChatAction, now = new Date()): string {
     case "lista_compra_adicionar": return `Adiciono ${a.nome} à Lista de compras?`;
     case "lista_compra_remover": return `Removo ${a.nome} da Lista de compras?`;
     case "invest_lista_adicionar": case "invest_lista_remover": return perguntaInvestLista(a);
+    case "invest_fundo_adicionar": case "invest_fundo_remover": return perguntaInvestFundo(a);
     case "dieta_registro": case "dieta_apagar": case "dieta_perfil": return perguntaDieta(a);
     case "lista_compra_status": return a.comprado ? `Marco ${a.nome} como comprado?` : `Volto ${a.nome} para os pendentes?`;
     case "gasto": case "meta": case "evento": case "lembrete": return confirmQuestion(toConfirmItem(a), now);
