@@ -90,3 +90,12 @@
 .today-market-track .alta { left: 50%; background: var(--sig); }
 .today-market-track .queda { right: 50%; background: var(--hot); }
 .today-market-value { display: grid; justify-items: end; font-size: var(--fs-sm); }
+
+/* Investimentos · sugestões de hoje (lista compacta; celular primeiro) */
+.inv-sug { display: grid; gap: var(--s-2); }
+.inv-sug h3, .inv-sug p { margin: 0; }
+.inv-sug-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-2); }
+.inv-sug-item { display: flex; align-items: flex-start; gap: var(--s-2); padding-top: var(--s-2); border-top: 1px solid var(--line); min-width: 0; }
+.inv-sug-item .inv-sinal { flex: none; min-width: 7.5em; justify-content: center; }
+.inv-sug-txt { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.inv-sug-mudou { font-weight: 600; color: var(--hot); }

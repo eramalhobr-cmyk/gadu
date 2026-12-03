@@ -10,6 +10,8 @@ export type SinalAcao = {
   ticker: string; nome: string; mercado: Mercado; moeda: string; fonte: string;
   preco: number; horario: string; variacaoDia: number | null;
   sinal: SinalId; nota: number | null; confianca: number; motivos: string[];
+  /** Sinal com os dados até o pregão anterior (para dizer "mudou desde ontem"). Mesmo motor, sem olhar o último dia. */
+  sinalOntem: SinalId;
   analistas: Pick<Analista, "id" | "nome" | "nota" | "frases">[];
   indicadores: Indicadores;
   grafico: { precos: number[]; sma200: (number | null)[] };
@@ -39,11 +41,12 @@ export function analisarSerie(ativo: Pick<Ativo, "ticker" | "nome" | "mercado">,
   const ref = REFERENCIAS[ativo.mercado];
   const av = avaliar(serie, indice, ref.nome);
   const c = serie.fechamentos;
+  const ontem = c.length > 1 ? avaliar({ datas: serie.datas.slice(0, -1), fechamentos: c.slice(0, -1) }, indice, ref.nome).sinal : "sem_dados";
   return {
     ticker: ativo.ticker, nome: ativo.nome, mercado: ativo.mercado, moeda: serie.moeda || moedaDe(ativo.mercado), fonte: serie.fonte,
     preco: serie.preco, horario: serie.horario,
     variacaoDia: c.length > 1 ? c[c.length - 1] / c[c.length - 2] - 1 : null,
-    sinal: av.sinal, nota: av.nota, confianca: av.confianca, motivos: av.motivos,
+    sinal: av.sinal, nota: av.nota, confianca: av.confianca, motivos: av.motivos, sinalOntem: ontem,
     analistas: av.analistas, indicadores: av.indicadores,
     grafico: dadosGrafico(serie),
     backtest: backtest(serie, indice),

@@ -20,7 +20,7 @@ export function validAcaoInvestLista(o: Record<string, unknown>): AcaoInvestList
   return busca.length >= 2 ? { tipo: o.tipo, busca } : null;
 }
 
-export const REGRA_INVEST_LISTA = `{"tipo":"invest_lista_adicionar","busca":"PETR4 ou nome da empresa"} ("acompanha a Nvidia", "adiciona PETR4 na minha lista", "quero seguir a Ambev": inclui o papel em Minha lista, na tela Investimentos; uma ação por papel; o app confere o código no provedor de cotações; máximo de ${LISTA_MAX}) e {"tipo":"invest_lista_remover","busca":"código ou nome"} ("tira a Renner da lista", "para de acompanhar a AMD"). Para "o que tem na minha lista?", responda com o bloco "Minha lista de ações", sem ação. Não confunda com a Lista de compras.`;
+export const REGRA_INVEST_LISTA = `{"tipo":"invest_lista_adicionar","busca":"PETR4 ou nome da empresa"} ("acompanha a Nvidia", "adiciona PETR4 na minha lista", "inclui a Vale nas minhas ações", "quero seguir a Ambev": inclui o papel em Minha lista, na tela Investimentos; uma ação por papel; o app confere o código no provedor de cotações; máximo de ${LISTA_MAX}) e {"tipo":"invest_lista_remover","busca":"código ou nome"} ("tira a Renner da lista", "exclui a Petrobras das minhas ações", "remove a NVDA", "para de acompanhar a AMD"). Para "o que tem na minha lista?", responda com o bloco "Minha lista de ações", sem ação. Não confunda com a Lista de compras.`;
 
 const MERCADO_NOME: Record<Mercado, string> = { B3: "B3", EUA: "Bolsa dos EUA" };
 

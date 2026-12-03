@@ -1,5 +1,6 @@
 import { blocoPesquisa, pedePesquisaInvestimentos } from "@/lib/investimentos/pesquisa";
 import { blocoSinais, pedeSinais } from "@/lib/investimentos/chat-sinais";
+import { blocoSugestoes, pedeSugestoes } from "@/lib/investimentos/sugestoes";
 import { contextoLista, juntarAtivos } from "@/lib/investimentos/lista-chat";
 import { listaEnabled, sinaisEnabled } from "@/lib/investimentos/flag";
 import { z } from "zod";
@@ -395,7 +396,17 @@ export async function POST(request: Request) {
           : null;
         // Bloco próprio (fora de pesquisaBlock): a pesquisa de mercado é só leitura e descartaria as ações da lista.
         const listaBlock = lista?.bloco ?? "";
-        const ativosSinais = sinaisEnabled() && pode(agente, "financas") && !lista?.mudar ? juntarAtivos(pedeSinais(message), lista?.ativos ?? []) : null;
+        // Sugestões de hoje ("o que faço com minhas ações hoje?"): comprar, manter ou vender por papel, com o que mudou desde ontem.
+        // Só leitura: o bloco proíbe ordens e ações do app; quando entra, substitui o bloco de sinais (mesmos números, menos texto).
+        const querSugestoes = sinaisEnabled() && pode(agente, "financas") && !lista?.mudar && pedeSugestoes(message);
+        if (querSugestoes) {
+          const bloq = (t: string) => isSensitive(t) || Boolean(blockedTerm(t, blocked));
+          const sug = await import("@/lib/investimentos/sugestoes-carga")
+            .then(({ carregarSugestoesAcoes }) => carregarSugestoesAcoes(supabase, user.id, { lista: listaEnabled(), brapiToken: process.env.BRAPI_TOKEN || undefined, bloqueado: bloq }))
+            .catch(() => null);
+          pesquisaBlock += blocoSugestoes(sug?.itens ?? null, Date.now(), sug?.base ?? "lista");
+        }
+        const ativosSinais = sinaisEnabled() && pode(agente, "financas") && !lista?.mudar && !querSugestoes ? juntarAtivos(pedeSinais(message), lista?.ativos ?? []) : null;
         if (ativosSinais) {
           const sinais = await import("@/lib/investimentos/analise")
             .then(({ carregarSinais }) => carregarSinais(ativosSinais, { brapiToken: process.env.BRAPI_TOKEN || undefined }))

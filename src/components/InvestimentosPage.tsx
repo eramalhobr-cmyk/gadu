@@ -9,6 +9,7 @@ import { GRUPOS, type GrupoId } from "@/lib/investimentos/universo";
 import { INVEST_LISTA_ATUALIZADA, LISTA_MAX, type ItemLista } from "@/lib/investimentos/lista";
 import { LISTA_API } from "@/lib/investimentos/lista-cliente";
 import { InvestListaPainel } from "./InvestListaPainel";
+import { SugestoesPainel } from "./InvestSugestoes";
 
 const reais = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const percentual = new Intl.NumberFormat("pt-BR", { style: "percent", signDisplay: "exceptZero", maximumFractionDigits: 2 });
@@ -98,6 +99,7 @@ export function InvestimentosPage({ onAsk, busy }: { onAsk: (mensagem: string) =
           </div>
         </header>
         <p className="notice inv-aviso" role="note"><b>Atenção:</b> {AVISO}</p>
+        <SugestoesPainel versao={versao} onAsk={onAsk} busy={busy} />
 
         <div className="seg" role="tablist" aria-label="Grupos de ações">
           {abas.map((g) => (

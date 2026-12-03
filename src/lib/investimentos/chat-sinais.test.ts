@@ -24,6 +24,7 @@ test("detector não confunde metas, compras nem conversa comum", () => {
 
 const agora = Date.parse("2026-11-25T18:00:00Z");
 const acao = (horario: string, perdeu: boolean): SinalAcao => ({
+  sinalOntem: "manter",
   ticker: "NVDA", nome: "Nvidia", mercado: "EUA", moeda: "USD", fonte: "Yahoo Finance", preco: 123.456, horario, variacaoDia: 0.01,
   sinal: "compra", nota: 0.5, confianca: 62, motivos: ["Preço acima da média de 200 dias."],
   analistas: [{ id: "tendencia", nome: "Tendência", nota: 1, frases: [] }, { id: "forca", nome: "Força relativa", nota: null, frases: [] }],

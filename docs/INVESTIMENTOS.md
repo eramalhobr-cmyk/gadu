@@ -82,6 +82,24 @@ Aprovado pelo Eduardo em 30/11/2026: cada pessoa monta a própria lista de açõ
 
 **Testes**: `src/lib/investimentos/lista.test.ts` (unitário), `test/invest-lista.integration.test.ts` (rotas e `/api/chat`), e2e em `e2e/auth.e2e.cjs` (“Investimentos: Minha lista…”) e `supabase/tests/92_invest_lista.test.sql`.
 
+## Fase "Sugestões de hoje" (Claude Code, 03/12/2026)
+
+Pedido do Eduardo: sugestão diária de comprar, vender ou manter. Só sugestão: ele aplica no Itaú; o GaDu não envia ordem, não compra, não vende e não move dinheiro.
+
+**O que faz** (`sugestoes.ts`, puro e testado; `sugestoes-carga.ts`, servidor):
+- Para cada papel da Minha lista (com a lista vazia ou indisponível, os Acompanhados), o motor de sinais dá Comprar, Manter ou Vender, com até 3 motivos e a confiança.
+- **O que mudou desde ontem:** o mesmo motor roda sem o último pregão (`sinalOntem` em `analise.ts`). Nada é gravado; o cálculo é refeito a cada pedido, com o cache de 15 min do provedor.
+- Ordem: primeiro o que mudou, depois vender, comprar, manter e sem sugestão; dentro de cada grupo, maior confiança.
+- Dado com mais de 7 dias (ação) ou 10 dias (fundo) não vira sugestão e aparece como "sem dados atuais".
+
+**Rota**: `GET /api/investimentos/sugestoes` (interruptor `INVESTIMENTOS_SINAIS_ENABLED`, 404; sessão, 401; parâmetros, 400). Só lê a lista da própria sessão. Só o código público sai para o provedor.
+
+**Tela**: painel "Sugestões de hoje" no topo de Investimentos (selo com cor, símbolo e texto; a frase do que mudou; motivo; fonte e data) e cartão "Investimentos hoje" no Hoje (só quando a pessoa tem papéis na lista). Aviso fixo: "Você decide e aplica no seu banco: o GaDu não compra, não vende e não move dinheiro."
+
+**Conversa e voz**: "quais as sugestões de hoje para minhas ações?", "o que faço com meus investimentos?", "devo vender alguma ação?". Precisa de uma palavra de investimento (ação, carteira, fundo, bolsa, minha lista) para não confundir com "sugestão de presente" ou a Lista de compras. O bloco leva só os números calculados, sem papel com termo bloqueado, e substitui o bloco de sinais. Respeita a permissão `financas` do agente.
+
+**Custo**: nenhum novo. A nota diária escrita pela IA (debate de analistas no método do TradingAgents) fica para depois do ok de custo do Eduardo.
+
 ## Referências avaliadas
 
 - [Microsoft Qlib](https://github.com/microsoft/qlib), cerca de 50,5 mil estrelas na consulta de 25/11/2026. Plataforma MIT para experimentos e backtest quantitativo. Candidata a um processo de pesquisa separado depois da obtenção de séries ajustadas da B3.

@@ -110,6 +110,7 @@ const lista = await import(src("app/api/investimentos/lista/route.ts"));
 const item = await import(src("app/api/investimentos/lista/[id]/route.ts"));
 const buscar = await import(src("app/api/investimentos/lista/buscar/route.ts"));
 const sinais = await import(src("app/api/investimentos/sinais/route.ts"));
+const sugestoes = await import(src("app/api/investimentos/sugestoes/route.ts"));
 const { POST: chatPOST } = await import(src("app/api/chat/route.ts"));
 
 const realFetch = globalThis.fetch;
@@ -271,5 +272,53 @@ test("conversa: interruptor desligado = sem cartão, sem bloco e sem ler a tabel
   assert.equal(ev.find((e) => e.t === "acoes"), undefined);
   assert.ok(!tablesRead.includes("invest_lista"));
   assert.ok(!ctx().includes("Minha lista de ações"));
+  assert.deepEqual(writes.filter((w) => w.table === "invest_lista"), []);
+});
+
+// ---- Sugestões de hoje -------------------------------------------------------------------------------------------------
+test("sugestões: interruptor 404, sessão 401, parâmetro 400; lista da sessão ou, vazia, os Acompanhados", async () => {
+  process.env.INVESTIMENTOS_SINAIS_ENABLED = "0";
+  assert.equal((await sugestoes.GET(req("/api/investimentos/sugestoes"))).status, 404);
+  delete process.env.INVESTIMENTOS_SINAIS_ENABLED;
+  sessionUser = null;
+  assert.equal((await sugestoes.GET(req("/api/investimentos/sugestoes"))).status, 401);
+  sessionUser = A;
+  assert.equal((await sugestoes.GET(req("/api/investimentos/sugestoes?x=1"))).status, 400);
+  const r = await sugestoes.GET(req("/api/investimentos/sugestoes"));
+  assert.equal(r.status, 200);
+  const j = await r.json();
+  assert.equal(j.base, "lista");
+  assert.deepEqual(j.itens.map((i: Row) => i.id), ["LREN3"], "só a lista da sessão, nada de WEGE3");
+  assert.ok(["compra", "manter", "venda", "sem_dados"].includes(j.itens[0].acao));
+  assert.match(j.aviso, /não compra, não vende e não move dinheiro/);
+  assert.deepEqual(writes, [], "só leitura");
+  generic.invest_lista = generic.invest_lista.filter((x) => x.user_id !== A);
+  const v = await (await sugestoes.GET(req("/api/investimentos/sugestoes"))).json();
+  assert.equal(v.base, "acompanhados");
+  semTabela = true;
+  const t = await (await sugestoes.GET(req("/api/investimentos/sugestoes"))).json();
+  assert.equal(t.base, "acompanhados", "sem a tabela: Acompanhados, sem erro");
+  assert.ok(semDadosDaPessoa());
+});
+
+test("conversa: 'sugestões de hoje' leva o bloco com a lista da sessão, sem papel com termo bloqueado nem bloco de sinais", async () => {
+  generic.invest_lista.push(L(A, "ACME3", "Acme Participações", 5));
+  await chat("quais as sugestões de hoje para minhas ações?");
+  assert.match(ctx(), /Sugestões de investimentos de hoje \(lista de ações da pessoa/);
+  assert.match(ctx(), /sem dados atuais verificados \(LREN3\)/, "dado sintético é antigo: não vira sugestão");
+  assert.match(ctx(), /não compra, não vende, não envia ordem/);
+  assert.ok(!ctx().toLowerCase().includes("acme"), "termo bloqueado fora");
+  assert.ok(!ctx().includes("WEGE3"));
+  assert.ok(!ctx().includes("Sinais de investimentos ("), "não repete o bloco de sinais");
+  assert.ok(semDadosDaPessoa());
+});
+
+test("voz no Financeiro: 'exclui a Renner das minhas ações' vira cartão de tirar da lista", async () => {
+  modelText = META_TXT([{ tipo: "invest_lista_remover", busca: "Renner" }]);
+  const res: Response = await chatPOST(new Request("http://localhost/api/chat", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ message: "exclui a Renner das minhas ações", context: { module: "financeiro", view: "financeiro" } }) }));
+  assert.equal(res.status, 200);
+  const ev = (await res.text()).trim().split("\n").filter(Boolean).map((l) => JSON.parse(l) as Ev);
+  assert.deepEqual(ev.find((e) => e.t === "acoes")?.items, [{ kind: "invest_lista_remover", id: "00000000-0000-4000-8000-000000000001", ticker: "LREN3", nome: "Lojas Renner", mercado: "B3" }]);
+  assert.ok(!ctx().includes("Sinais de investimentos"), "pedido de mudança não leva sinais");
   assert.deepEqual(writes.filter((w) => w.table === "invest_lista"), []);
 });
