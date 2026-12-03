@@ -25,7 +25,7 @@ Pedido do Eduardo: no mínimo 5 frentes em paralelo, cada uma até a publicaçã
 | ~~3D · veredito de impressão~~ | #150: um veredito só (pronto, atenção ou não imprime), furo < 0,4 mm, ponte, medida pedida x gerada, "Abrir no Bambu Studio" |
 | ~~Consumo · editar o teto de cada pessoa~~ | 30/11 |
 
-### Dieta (03/12/2026, aprovada pelo Eduardo)
+### Dieta · publicada em 03/12/2026 (#157)
 | Item | Situação |
 |---|---|
 | ~~9 tabelas com RLS, bucket privado de fotos, tipo `vision` no orçamento~~ | migração `20261202120001_dieta.sql` |

@@ -1,6 +1,6 @@
 # Dieta · acompanhamento para quem usa remédio GLP-1
 
-Estado em 03/12/2026: **desenvolvida** (Claude Code). Interruptores: `DIETA_ENABLED` (ligada por padrão) e `DIETA_FOTO_IA_ENABLED` (estimativa pela foto do prato, ligada por padrão; usa o orçamento de IA).
+Estado em 03/12/2026: **publicada** (Claude Code, PR #157, merge `7c3172e`; migração aplicada e conferida em produção). Interruptores: `DIETA_ENABLED` (ligada por padrão) e `DIETA_FOTO_IA_ENABLED` (estimativa pela foto do prato, ligada por padrão; usa o orçamento de IA).
 
 **Nome:** o Eduardo ainda não escolheu entre "Dieta" e "Corpo". Usamos "Dieta". Para trocar: `src/lib/modules.ts` (nome do módulo e `DESTINO_NOME` em `src/lib/acoes.ts`), títulos em `DietaPage.tsx` e `DietaHojeCard.tsx`, e os textos de ajuda. O id interno (`dieta`) e as tabelas (`dieta_*`) podem ficar.
 
