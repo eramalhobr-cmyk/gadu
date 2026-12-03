@@ -1,6 +1,6 @@
 # GaDu · Situação do projeto
 
-**Dieta (03/12/2026):** acompanhamento para quem usa remédio GLP-1, com doses, rodízio, estoque, refeições (com foto do prato), peso e medidas, fotos de antes e depois, sintomas, atividade, lembrete de dose e PDF para o médico. Tudo por voz. Migração `dieta` com 9 tabelas e bucket privado. Falta validar no aparelho. [Detalhes](docs/FEATURE-DIETA.md).
+**Dieta (03/12/2026):** acompanhamento para quem usa remédio GLP-1, com doses, rodízio, estoque, refeições (com foto do prato), peso e medidas, fotos de antes e depois, sintomas, atividade, lembrete de dose e PDF para o médico. Tudo por voz. Publicada (#157), migração `dieta` aplicada (9 tabelas e bucket privado). Falta validar no aparelho. [Detalhes](docs/FEATURE-DIETA.md).
 
 **Onda 2 (02/12/2026):** publicadas a conversa por voz mais fluida, Minha lista de investimentos, regras do Financeiro, recomendações das metas, busca por significado nas conversas e o veredito de impressão do 3D. Três migrações aplicadas (`invest_lista`, `fin_regras`, `busca_significado`). Falta validar no aparelho. [Prioridades](ROADMAP.md).
 
