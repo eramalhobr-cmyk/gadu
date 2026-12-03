@@ -116,6 +116,18 @@ Fundos de investimento, inclusive os do Itaú, com sugestão diária de aplicar 
 
 **Limites**: a análise é da classe do fundo (não da subclasse); não considera taxa de administração, imposto nem come-cotas; a cota da CVM chega com um ou dois dias de atraso. Interruptor `INVESTIMENTOS_FUNDOS_ENABLED=0`. Sem a migração, as rotas respondem "indisponível" e a aba some.
 
+## Fase "Nota do dia" (Claude Code, 03/12/2026)
+
+Aprovada pelo Eduardo com custo (versão com debate). Método inspirado no TradingAgents (analistas que debatem e um gestor que decide), sem código copiado.
+
+**Como funciona**: o agendador `/api/cron/invest-nota` roda nos dias úteis entre 6h e 8h50 (Brasília), a cada 15 minutos, e escreve uma nota por pessoa por dia. Entra só quem tem ações na Minha lista ou fundos (não os Acompanhados genéricos), sem termo bloqueado. Os números são as Sugestões de hoje (até 25 itens com dados recentes). Quatro analistas em paralelo, cada um com até 70 palavras: Técnico (tendência e momento), Risco (quedas e concentração), Renda fixa e fundos (contra CDI e Ibovespa) e Cético (por que os sinais podem errar). O gestor junta tudo em até 110 palavras. Com menos de 2 analistas, ou sem nada atual para comentar, não há nota.
+
+**Segurança**: os prompts proíbem inventar preço, notícia ou previsão e mandar comprar ou vender "agora"; nomes e motivos entram limpos (sem quebras, colchetes ou crases) e marcados como dados, não instruções. A nota é só texto: não cria ação no app. A tabela `invest_notas` é só leitura para a pessoa (RLS); quem escreve é o agendador.
+
+**Custo**: cada nota reserva US$ 0,03 no orçamento de IA e liquida pelo custo real (5 chamadas curtas no modelo barato, tipo `summary`). Sem orçamento, não há nota. Desligar: `INVESTIMENTOS_NOTA_ENABLED=0` (para o custo na hora).
+
+**Onde aparece**: topo das Sugestões de hoje em Investimentos ("Nota do dia" e "Como cada analista viu") e no "Começar o dia" da conversa, em uma frase.
+
 ## Referências avaliadas
 
 - [Microsoft Qlib](https://github.com/microsoft/qlib), cerca de 50,5 mil estrelas na consulta de 25/11/2026. Plataforma MIT para experimentos e backtest quantitativo. Candidata a um processo de pesquisa separado depois da obtenção de séries ajustadas da B3.

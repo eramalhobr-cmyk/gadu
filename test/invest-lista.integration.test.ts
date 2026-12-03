@@ -17,6 +17,7 @@ let writes: { table: string; op: string; rows: unknown[] }[] = [];
 let tablesRead: string[] = [];
 let semTabela = false;
 let semTabelaFundos = false;
+let semTabelaNotas = false;
 let providerCalls: { context?: string }[] = [];
 let modelText = "Ok.";
 let pedidos: string[] = [];
@@ -31,6 +32,7 @@ function query(table: string) {
   const result = () => {
     if (table === "conversations") return { data: { id: 1 }, error: null };
     if (table === "invest_lista" && semTabela) return { data: null, error: { code: "PGRST205", message: "Could not find the table 'public.invest_lista' in the schema cache" } };
+    if (table === "invest_notas" && semTabelaNotas) return { data: null, error: { code: "PGRST205", message: "Could not find the table 'public.invest_notas' in the schema cache" } };
     if (table === "invest_fundos" && semTabelaFundos) return { data: null, error: { code: "PGRST205", message: "Could not find the table 'public.invest_fundos' in the schema cache" } };
     if (op === "insert") {
       if (novo!.user_id !== sessionUser) return { data: null, error: { code: "42501" } };
@@ -118,6 +120,9 @@ const fundoItem = await import(src("app/api/investimentos/fundos/[id]/route.ts")
 const fundosBuscar = await import(src("app/api/investimentos/fundos/buscar/route.ts"));
 const cronFundos = await import(src("app/api/cron/fundos/route.ts"));
 const cvm = await import(src("lib/investimentos/fundos/cvm.ts"));
+const notaR = await import(src("app/api/investimentos/nota/route.ts"));
+const cronNota = await import(src("app/api/cron/invest-nota/route.ts"));
+const { spNow } = await import(src("lib/briefing.ts"));
 const { POST: chatPOST } = await import(src("app/api/chat/route.ts"));
 
 const realFetch = globalThis.fetch;
@@ -134,13 +139,15 @@ const EXISTEM = new Set(["ABEV3.SA", "PETR4.SA", "NVDA", "LREN3.SA", "^BVSP", "S
 const L = (user: string, ticker: string, nome: string, n: number) => ({ id: `00000000-0000-4000-8000-0000000000${String(n).padStart(2, "0")}`, user_id: user, ticker, nome, mercado: /\d$/.test(ticker) ? "B3" : "EUA", created_at: "2026-11-30T00:00:00Z" });
 
 beforeEach(() => {
-  sessionUser = A; writes = []; tablesRead = []; semTabela = false; semTabelaFundos = false; providerCalls = []; modelText = "Ok."; pedidos = [];
+  sessionUser = A; writes = []; tablesRead = []; semTabela = false; semTabelaFundos = false; semTabelaNotas = false; providerCalls = []; modelText = "Ok."; pedidos = [];
   generic = {
     profiles: [{ id: A, display_name: "Ana Teste", settings: { blocked: ["acme"] } }, { id: B, display_name: "Beto", settings: {} }],
     invest_lista: [L(A, "LREN3", "Lojas Renner", 1), L(B, "WEGE3", "WEG", 2)],
     invest_fundos: [],
+    invest_notas: [],
   };
   delete process.env.INVESTIMENTOS_FUNDOS_ENABLED;
+  delete process.env.INVESTIMENTOS_NOTA_ENABLED;
   delete process.env.INVESTIMENTOS_LISTA_ENABLED; delete process.env.INVESTIMENTOS_SINAIS_ENABLED; delete process.env.BRAPI_TOKEN;
   globalThis.fetch = (async (input: string | URL | Request) => {
     const url = new URL(String(input));
@@ -435,6 +442,66 @@ test("agendador dos fundos: só com o CRON_SECRET", async () => {
   assert.equal((await cronFundos.GET(req("/api/cron/fundos", { headers: { authorization: "Bearer errado-de-teste" } }))).status, 401);
   process.env.INVESTIMENTOS_FUNDOS_ENABLED = "0";
   const r = await cronFundos.GET(req("/api/cron/fundos", { headers: { authorization: "Bearer segredo-de-teste" } }));
+  assert.deepEqual(await r.json(), { ok: true, desligado: true });
+  delete process.env.CRON_SECRET;
+});
+
+// ---- Nota diária por IA ---------------------------------------------------------------------------------------------
+const NOTA = (user: string, dia: string, texto: string) => ({ id: `nota-${user}-${dia}`, user_id: user, dia, texto, analistas: [{ id: "tecnico", nome: "Técnico", texto: "Leitura sintética." }], created_at: `${dia}T09:10:00Z` });
+
+test("nota: interruptor 404, sessão 401, parâmetro 400, tabela ausente 503, só a nota da sessão", async () => {
+  process.env.INVESTIMENTOS_NOTA_ENABLED = "0";
+  assert.equal((await notaR.GET(req("/api/investimentos/nota"))).status, 404);
+  delete process.env.INVESTIMENTOS_NOTA_ENABLED;
+  process.env.INVESTIMENTOS_SINAIS_ENABLED = "0";
+  assert.equal((await notaR.GET(req("/api/investimentos/nota"))).status, 404, "sem sinais, sem nota");
+  delete process.env.INVESTIMENTOS_SINAIS_ENABLED;
+  sessionUser = null;
+  assert.equal((await notaR.GET(req("/api/investimentos/nota"))).status, 401);
+  sessionUser = A;
+  assert.equal((await notaR.GET(req("/api/investimentos/nota?x=1"))).status, 400);
+  semTabelaNotas = true;
+  assert.equal((await notaR.GET(req("/api/investimentos/nota"))).status, 503);
+  semTabelaNotas = false;
+  const vazio = await (await notaR.GET(req("/api/investimentos/nota"))).json();
+  assert.equal(vazio.nota, null);
+  const hoje = spNow().day;
+  generic.invest_notas = [NOTA(A, hoje, "Nota sintética de A."), NOTA(B, hoje, "Nota sintética de B.")];
+  const j = await (await notaR.GET(req("/api/investimentos/nota"))).json();
+  assert.equal(j.nota.texto, "Nota sintética de A.");
+  assert.equal(j.nota.analistas[0].nome, "Técnico");
+  assert.match(j.aviso, /Não é recomendação/);
+  assert.ok(!JSON.stringify(j).includes("de B"));
+});
+
+test("conversa: 'Começar o dia' leva a nota de hoje; nota de outro dia ou de outra pessoa não entra; desligada não entra", async () => {
+  const hoje = spNow().day;
+  generic.invest_notas = [NOTA(B, hoje, "Nota sintética de B.")];
+  await chat("Começar o dia");
+  assert.ok(!ctx().includes("Nota de investimentos de hoje"), "sem nota da pessoa");
+  generic.invest_notas = [NOTA(A, "2026-01-02", "Nota velha.")];
+  providerCalls = [];
+  await chat("Começar o dia");
+  assert.ok(!ctx().includes("Nota velha"));
+  generic.invest_notas = [NOTA(A, hoje, "VALE3 virou compra; o cético pede calma.")];
+  providerCalls = [];
+  await chat("Começar o dia");
+  assert.match(ctx(), /Nota de investimentos de hoje .*VALE3 virou compra; o cético pede calma\./);
+  assert.match(ctx(), /não é recomendação/);
+  assert.deepEqual(writes.filter((w) => w.table === "invest_notas"), [], "a conversa só lê");
+  process.env.INVESTIMENTOS_NOTA_ENABLED = "0";
+  providerCalls = [];
+  await chat("Começar o dia");
+  assert.ok(!ctx().includes("Nota de investimentos"));
+});
+
+test("agendador da nota: só com o CRON_SECRET; desligado não gasta", async () => {
+  delete process.env.CRON_SECRET;
+  assert.equal((await cronNota.GET(req("/api/cron/invest-nota"))).status, 401);
+  process.env.CRON_SECRET = "segredo-de-teste";
+  assert.equal((await cronNota.GET(req("/api/cron/invest-nota", { headers: { authorization: "Bearer outro-de-teste" } }))).status, 401);
+  process.env.INVESTIMENTOS_NOTA_ENABLED = "0";
+  const r = await cronNota.GET(req("/api/cron/invest-nota", { headers: { authorization: "Bearer segredo-de-teste" } }));
   assert.deepEqual(await r.json(), { ok: true, desligado: true });
   delete process.env.CRON_SECRET;
 });

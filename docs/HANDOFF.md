@@ -1,5 +1,11 @@
 # GaDu · Diário de bordo entre IAs
 
+## 03/12/2026 · Claude Code · Nota diária por IA e fundos publicados
+
+Eduardo aprovou o merge do #160 e a migração `invest_fundos` (aplicada) e a nota diária com debate de analistas.
+- Nota: `src/lib/investimentos/nota/debate.ts` (puro: prompts, limpeza, debate), `gerar.ts` (agendador e leitura), `/api/cron/invest-nota` (dias úteis, 9h a 11h50 UTC), `/api/investimentos/nota`, `NotaDoDia` em `InvestSugestoes.tsx`, bloco no chat ("Começar o dia" e sugestões). Migração `20261203140001_invest_notas.sql`.
+- Custo real esperado bem abaixo da estimativa aprovada (modelo barato); conferir em Consumo depois da primeira semana.
+
 ## 03/12/2026 · Claude Code · Investimentos: sugestões de hoje
 
 Pedido do Eduardo (outra conversa): ações por voz, sugestão diária de comprar, vender ou manter para ações e fundos (inclusive Itaú), só como sugestão. Duas entregas:
