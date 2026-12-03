@@ -7,6 +7,7 @@ import type { ViewId } from "./modules.ts";
 import { FERRAMENTAS, TETO_MAX_USD, type Ferramenta } from "./agentes/ferramentas.ts";
 import { PEDIDO_MAX } from "./3d/limits.ts";
 import { REGRA_INVEST_LISTA, validAcaoInvestLista, type AcaoInvestLista } from "./investimentos/lista-acoes.ts";
+import { REGRA_INVEST_FUNDO, validAcaoInvestFundo, type AcaoInvestFundo } from "./investimentos/fundos/acoes.ts";
 import { REGRA_DIETA, TIPOS_DIETA, validAcaoDieta, type AcaoDieta } from "./dieta/acoes.ts";
 import { lerData, hojeSP, isoDia, ordinal } from "./finance/datas.ts";
 import { parseNumero } from "./goals/numero.ts";
@@ -36,6 +37,8 @@ export type AcaoProposta =
   | { tipo: "lista_compra_adicionar" | "lista_compra_marcar" | "lista_compra_reabrir" | "lista_compra_remover"; nome: string }
   /** Minha lista (Investimentos): src/lib/investimentos/lista-acoes.ts. */
   | AcaoInvestLista
+  /** Meus fundos (Investimentos): src/lib/investimentos/fundos/acoes.ts. */
+  | AcaoInvestFundo
   /** Dieta: src/lib/dieta/acoes.ts. */
   | AcaoDieta
   | { tipo: "meta_criar"; titulo: string; medicao: Medicao; unidade: string | null; alvo: number | null; inicial: number; prazo: string | null; categoria: Categoria; marcos: string[] }
@@ -224,6 +227,8 @@ export function validAcao(raw: unknown, now = Date.now()): AcaoProposta | null {
     }
     case "invest_lista_adicionar": case "invest_lista_remover":
       return validAcaoInvestLista(o);
+    case "invest_fundo_adicionar": case "invest_fundo_remover":
+      return validAcaoInvestFundo(o);
     case "dieta_dose": case "dieta_refeicao": case "dieta_agua": case "dieta_medida": case "dieta_sintoma": case "dieta_atividade": case "dieta_estoque": case "dieta_perfil": case "dieta_apagar":
       return validAcaoDieta(o, now);
     case "meta_criar": {
@@ -551,6 +556,7 @@ export function acoesRules(): string {
   Vários fins de semana fora da regra ("em dezembro, dois seguidos comigo, depois dois com a mãe, e volta a revezar"): uma "filhos_troca" por fim de semana, com "comigo" explícito em cada um; para "volta a revezar começando comigo/com a mãe em tal data", use "filhos_mudar" naquela data. Na resposta, liste cada fim de semana com a data. Para perguntas ("o fim de semana que vem é meu?"), responda com o bloco, sem ação.
   {"tipo":"lista_compra_adicionar","nome":"leite"} para incluir na lista de compras. Use uma ação por item. Para marcar como comprado, devolver aos pendentes ou tirar da lista, use "lista_compra_marcar", "lista_compra_reabrir" ou "lista_compra_remover" com o nome. Só use quando a pessoa pedir uma mudança na lista de compras; nunca confunda com compra online, gasto ou tarefa. Para mostrar a lista, use {"tipo":"navegar","destino":"lista_compras"}. Pedidos online e entregas ficam em {"tipo":"navegar","destino":"compras"} (só leitura, nada a confirmar).
   ${REGRA_INVEST_LISTA}
+  ${REGRA_INVEST_FUNDO}
   ${REGRA_DIETA}
   {"tipo":"meta_criar","titulo":"Correr 50 km","medicao":"numerica","unidade":"km","alvo":50,"inicial":0,"prazo":"AAAA-MM-DD","categoria":"saude"} (medicao: numerica com alvo, percentual, marcos com "marcos":["..."], ou tarefas; categoria: financeira, familiar, profissional, saude, desenvolvimento ou educacao; sem alvo numa meta numérica, pergunte);
   {"tipo":"meta_registrar","meta":"nome da meta","valor":5,"data":"AAAA-MM-DD"} (data só se não for hoje); {"tipo":"meta_concluir","meta":"..."}; {"tipo":"meta_registro_apagar","meta":"...","valor":5,"data":"AAAA-MM-DD"} ("apaga o último registro da meta de corrida", "aquele registro de 5 km de ontem foi engano": valor e data são opcionais; sem eles, o mais recente);

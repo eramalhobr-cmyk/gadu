@@ -12,3 +12,10 @@ export function listaEnabled(env: Record<string, string | undefined> = process.e
   const v = (env.INVESTIMENTOS_LISTA_ENABLED ?? "").trim().toLowerCase();
   return !["0", "false", "off", "no", "nao", "não"].includes(v);
 }
+
+// Interruptor de "Meus fundos" (fundos da CVM por pessoa, tabela invest_fundos). LIGADO por padrão;
+// INVESTIMENTOS_FUNDOS_ENABLED=0 desliga /api/investimentos/fundos* (404), o agendador dos fundos, a aba e as ações da conversa.
+export function fundosEnabled(env: Record<string, string | undefined> = process.env): boolean {
+  const v = (env.INVESTIMENTOS_FUNDOS_ENABLED ?? "").trim().toLowerCase();
+  return !["0", "false", "off", "no", "nao", "não"].includes(v);
+}

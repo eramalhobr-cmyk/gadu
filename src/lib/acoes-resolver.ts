@@ -26,6 +26,8 @@ import type { Gasto } from "./finance/types.ts";
 import type { Agregacao, Medicao } from "./goals/types.ts";
 import { planejarAgenda } from "./goals/agenda.ts";
 import { resolverInvestLista } from "./investimentos/lista-resolver.ts";
+import { resolverInvestFundo } from "./investimentos/fundos/resolver.ts";
+import type { FundoCatalogo } from "./investimentos/fundos/cvm.ts";
 import type { AtivoLista } from "./investimentos/lista.ts";
 import { resolverDieta } from "./dieta/resolver.ts";
 import { TIPOS_DIETA, type AcaoDieta } from "./dieta/acoes.ts";
@@ -35,7 +37,7 @@ type GoalRow = { id: string; titulo: string; medicao: Medicao; unidade: string |
 export type CalendarLookup = (from: Date, to: Date) => Promise<CalEvent[]>;
 /** E-mails não lidos da própria pessoa (token só no servidor), para as percepções. */
 export type InboxLookup = () => Promise<{ from: string; subject: string; snippet: string; date: string; important: boolean }[]>;
-type Opts = { /** FINANCE_REGRAS_ENABLED: regras de classificação (fin_regras). */ regras?: boolean; /** Minha lista (Investimentos): interruptor e busca do papel no provedor. */ investLista?: boolean; /** DIETA_ENABLED. */ dieta?: boolean; buscarAtivo?: (q: string) => Promise<AtivoLista | null>; listaCompras?: boolean; agendaFilhos?: boolean; goals: boolean; finance: boolean; modeling3d?: boolean; calendar?: CalendarLookup; inbox?: InboxLookup; now?: number; blocked?: (text: string) => boolean };
+type Opts = { /** FINANCE_REGRAS_ENABLED: regras de classificação (fin_regras). */ regras?: boolean; /** Minha lista (Investimentos): interruptor e busca do papel no provedor. */ investLista?: boolean; /** DIETA_ENABLED. */ dieta?: boolean; buscarAtivo?: (q: string) => Promise<AtivoLista | null>; /** Meus fundos: interruptor e cadastro da CVM. */ investFundos?: boolean; catalogoFundos?: () => Promise<FundoCatalogo[]>; listaCompras?: boolean; agendaFilhos?: boolean; goals: boolean; finance: boolean; modeling3d?: boolean; calendar?: CalendarLookup; inbox?: InboxLookup; now?: number; blocked?: (text: string) => boolean };
 
 /** Área do agente: só as da lista de Agentes (como na tela); outra coisa vira nulo. */
 function areaDe(v: string | null): string | null {
@@ -184,6 +186,11 @@ export async function resolveAcoes(db: SessionDb, userId: string, acoes: AcaoPro
     .catch(() => ({ actions: [], misses: ["Não consegui preparar uma das ações agora. Tente de novo."] }));
   actions.push(...invest.actions);
   misses.push(...invest.misses);
+  // Meus fundos (Investimentos): src/lib/investimentos/fundos/resolver.ts, só entre os fundos da pessoa.
+  const fundos = await resolverInvestFundo(db, userId, acoes.filter((a): a is Extract<AcaoProposta, { tipo: "invest_fundo_adicionar" | "invest_fundo_remover" }> => a.tipo === "invest_fundo_adicionar" || a.tipo === "invest_fundo_remover"), { ligado: !!opts.investFundos, blocked, catalogo: opts.catalogoFundos })
+    .catch(() => ({ actions: [], misses: ["Não consegui preparar uma das ações agora. Tente de novo."] }));
+  actions.push(...fundos.actions);
+  misses.push(...fundos.misses);
   // Dieta: resolvida à parte (src/lib/dieta/resolver.ts), só com os dados da própria pessoa.
   const dieta = await resolverDieta(db, userId, acoes.filter((a): a is AcaoDieta => (TIPOS_DIETA as readonly string[]).includes(a.tipo)), { ligado: !!opts.dieta, blocked, now })
     .catch(() => ({ actions: [], misses: ["Não consegui preparar o registro da Dieta agora. Tente de novo."] }));

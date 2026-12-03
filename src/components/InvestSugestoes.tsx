@@ -7,11 +7,11 @@ import { AVISO_SUGESTOES, fraseSugestao, linhaResumo, resumir, TEXTO_SUGESTAO, t
 import type { SinalId } from "@/lib/investimentos/sinais";
 import { Icon } from "./ui";
 
-export const INVEST_FUNDOS_ATUALIZADO = "gadu:invest-fundos-atualizado";
+import { INVEST_FUNDOS_ATUALIZADO } from "@/lib/investimentos/fundos/fundos";
 const ICONE: Record<SinalId, string> = { compra: "▲", manter: "■", venda: "▼", sem_dados: "–" };
 const dia = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "America/Sao_Paulo" });
 
-export type DadosSugestoes = { base: "lista" | "acompanhados"; itens: Sugestao[]; indisponiveis: string[]; aviso: string };
+export type DadosSugestoes = { base: "lista" | "acompanhados"; itens: Sugestao[]; indisponiveis: string[]; aviso: string; fundos: number };
 type Estado = { estado: "carregando" } | { estado: "oculto" } | { estado: "erro" } | { estado: "ok"; dados: DadosSugestoes };
 
 /** Lê /api/investimentos/sugestoes e recarrega quando a lista de ações ou de fundos muda. */
@@ -31,7 +31,7 @@ export function useSugestoes(versao = 0): [Estado, () => void] {
       if (ctrl.signal.aborted) return;
       if (r.status === 404) return setEstado({ estado: "oculto" });
       if (!r.ok || !j || !Array.isArray(j.itens)) return setEstado((e) => (e.estado === "ok" ? e : { estado: "erro" }));
-      setEstado({ estado: "ok", dados: { base: j.base === "lista" ? "lista" : "acompanhados", itens: j.itens, indisponiveis: Array.isArray(j.indisponiveis) ? j.indisponiveis : [], aviso: typeof j.aviso === "string" ? j.aviso : AVISO_SUGESTOES } });
+      setEstado({ estado: "ok", dados: { base: j.base === "lista" ? "lista" : "acompanhados", itens: j.itens, indisponiveis: Array.isArray(j.indisponiveis) ? j.indisponiveis : [], aviso: typeof j.aviso === "string" ? j.aviso : AVISO_SUGESTOES, fundos: typeof j.fundos === "number" ? j.fundos : 0 } });
     }).catch(() => { if (!ctrl.signal.aborted) setEstado((e) => (e.estado === "ok" ? e : { estado: "erro" })); });
     return () => ctrl.abort();
   }, [rev, versao]);
@@ -46,7 +46,7 @@ export function SugestoesPainel({ versao, onAsk, busy }: { versao: number; onAsk
       <div className="inv-top">
         <div>
           <h3 id="inv-sug-titulo">Sugestões de hoje</h3>
-          <p className="muted small">{s.estado === "ok" && s.dados.base === "acompanhados" ? "Com os papéis acompanhados. Monte a sua lista para ter as suas." : "Para a sua lista. Você decide e aplica no seu banco."}</p>
+          <p className="muted small">{s.estado === "ok" && s.dados.base === "acompanhados" ? `Com os papéis acompanhados${s.dados.fundos ? " e os seus fundos" : ""}. Monte a sua lista para ter as suas ações.` : `Para a sua lista${s.estado === "ok" && s.dados.fundos ? " e os seus fundos" : ""}. Você decide e aplica no seu banco.`}</p>
         </div>
         <button className="btn btn-sm inv-ask" disabled={busy || s.estado !== "ok" || !s.dados.itens.length} onClick={() => onAsk("Quais são as sugestões de hoje para os meus investimentos? Explique o que mudou.")}>Perguntar ao GaDu</button>
       </div>
@@ -76,10 +76,10 @@ export function SugestoesPainel({ versao, onAsk, busy }: { versao: number; onAsk
   );
 }
 
-/** Cartão do Hoje: só aparece quando a pessoa tem papéis na lista (com a lista vazia, o Hoje já mostra os Acompanhados). */
+/** Cartão do Hoje: só aparece quando a pessoa tem papéis na lista ou fundos (com a lista vazia, o Hoje já mostra os Acompanhados). */
 export function InvestHojeCard({ onOpen }: { onOpen: () => void }) {
   const [s] = useSugestoes();
-  if (s.estado !== "ok" || s.dados.base !== "lista" || !s.dados.itens.length) return null;
+  if (s.estado !== "ok" || (s.dados.base !== "lista" && !s.dados.fundos) || !s.dados.itens.length) return null;
   const r = resumir(s.dados.itens);
   const destaque = s.dados.itens.find((i) => i.mudou) ?? s.dados.itens.find((i) => i.acao === "venda") ?? s.dados.itens.find((i) => i.acao === "compra");
   return (

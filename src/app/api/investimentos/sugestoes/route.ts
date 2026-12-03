@@ -1,7 +1,8 @@
 import { signedIn } from "../../google/_auth";
-import { listaEnabled, sinaisEnabled } from "@/lib/investimentos/flag";
+import { fundosEnabled, listaEnabled, sinaisEnabled } from "@/lib/investimentos/flag";
+import { carregarSugestoesFundos } from "@/lib/investimentos/fundos/carga";
 import { carregarSugestoesAcoes } from "@/lib/investimentos/sugestoes-carga";
-import { AVISO_SUGESTOES } from "@/lib/investimentos/sugestoes";
+import { AVISO_SUGESTOES, ordenarSugestoes } from "@/lib/investimentos/sugestoes";
 
 export const dynamic = "force-dynamic";
 
@@ -15,8 +16,12 @@ export async function GET(request: Request) {
   if (!sessao) return Response.json({ error: "unauthorized" }, { status: 401, headers: NO_STORE });
   if (new URL(request.url).searchParams.size > 0) return Response.json({ error: "invalid" }, { status: 400, headers: NO_STORE });
   try {
-    const r = await carregarSugestoesAcoes(sessao.supabase, sessao.user.id, { lista: listaEnabled(), brapiToken: process.env.BRAPI_TOKEN || undefined });
-    return Response.json({ aviso: AVISO_SUGESTOES, ...r, agora: Date.now() }, { headers: NO_STORE });
+    const [r, f] = await Promise.all([
+      carregarSugestoesAcoes(sessao.supabase, sessao.user.id, { lista: listaEnabled(), brapiToken: process.env.BRAPI_TOKEN || undefined }),
+      fundosEnabled() ? carregarSugestoesFundos(sessao.supabase, sessao.user.id).catch(() => null) : null,
+    ]);
+    const fundos = f?.itens ?? [];
+    return Response.json({ aviso: AVISO_SUGESTOES, base: r.base, itens: ordenarSugestoes([...r.itens, ...fundos]), indisponiveis: r.indisponiveis, fundos: fundos.length, agora: Date.now() }, { headers: NO_STORE });
   } catch {
     return Response.json({ error: "falha", message: "Não consegui calcular as sugestões agora." }, { status: 503, headers: NO_STORE });
   }
