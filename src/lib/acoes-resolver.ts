@@ -27,13 +27,15 @@ import type { Agregacao, Medicao } from "./goals/types.ts";
 import { planejarAgenda } from "./goals/agenda.ts";
 import { resolverInvestLista } from "./investimentos/lista-resolver.ts";
 import type { AtivoLista } from "./investimentos/lista.ts";
+import { resolverDieta } from "./dieta/resolver.ts";
+import { TIPOS_DIETA, type AcaoDieta } from "./dieta/acoes.ts";
 
 type GoalRow = { id: string; titulo: string; medicao: Medicao; unidade: string | null; agregacao: Agregacao; status: string; valor_alvo?: number | string | null; prazo?: string | null };
 /** Agenda do Google (só no servidor, com o token da própria pessoa); ausente nos testes que não usam agenda. */
 export type CalendarLookup = (from: Date, to: Date) => Promise<CalEvent[]>;
 /** E-mails não lidos da própria pessoa (token só no servidor), para as percepções. */
 export type InboxLookup = () => Promise<{ from: string; subject: string; snippet: string; date: string; important: boolean }[]>;
-type Opts = { /** FINANCE_REGRAS_ENABLED: regras de classificação (fin_regras). */ regras?: boolean; /** Minha lista (Investimentos): interruptor e busca do papel no provedor. */ investLista?: boolean; buscarAtivo?: (q: string) => Promise<AtivoLista | null>; listaCompras?: boolean; agendaFilhos?: boolean; goals: boolean; finance: boolean; modeling3d?: boolean; calendar?: CalendarLookup; inbox?: InboxLookup; now?: number; blocked?: (text: string) => boolean };
+type Opts = { /** FINANCE_REGRAS_ENABLED: regras de classificação (fin_regras). */ regras?: boolean; /** Minha lista (Investimentos): interruptor e busca do papel no provedor. */ investLista?: boolean; /** DIETA_ENABLED. */ dieta?: boolean; buscarAtivo?: (q: string) => Promise<AtivoLista | null>; listaCompras?: boolean; agendaFilhos?: boolean; goals: boolean; finance: boolean; modeling3d?: boolean; calendar?: CalendarLookup; inbox?: InboxLookup; now?: number; blocked?: (text: string) => boolean };
 
 /** Área do agente: só as da lista de Agentes (como na tela); outra coisa vira nulo. */
 function areaDe(v: string | null): string | null {
@@ -182,6 +184,11 @@ export async function resolveAcoes(db: SessionDb, userId: string, acoes: AcaoPro
     .catch(() => ({ actions: [], misses: ["Não consegui preparar uma das ações agora. Tente de novo."] }));
   actions.push(...invest.actions);
   misses.push(...invest.misses);
+  // Dieta: resolvida à parte (src/lib/dieta/resolver.ts), só com os dados da própria pessoa.
+  const dieta = await resolverDieta(db, userId, acoes.filter((a): a is AcaoDieta => (TIPOS_DIETA as readonly string[]).includes(a.tipo)), { ligado: !!opts.dieta, blocked, now })
+    .catch(() => ({ actions: [], misses: ["Não consegui preparar o registro da Dieta agora. Tente de novo."] }));
+  actions.push(...dieta.actions);
+  misses.push(...dieta.misses);
   for (const a of acoes) {
     try {
       switch (a.tipo) {

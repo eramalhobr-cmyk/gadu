@@ -48,6 +48,7 @@ import { aplicarRegra, carregarRegras, completarRegra, financeRegrasEnabled, ped
 import { modeling3dEnabled } from "@/lib/3d/flag";
 import { comprasEnabled } from "@/lib/compras/flag";
 import { agendaFilhosEnabled } from "@/lib/filhos/flag";
+import { dietaEnabled } from "@/lib/dieta/flag";
 import { blocoFilhos, pedeFilhos } from "@/lib/filhos/agenda";
 import { blocoCompras, diaSP, pedeCompras, SITUACAO_TEXTO } from "@/lib/compras/pedidos";
 import { completarAcoesFinanceiras, pedidoFinanceiro } from "@/lib/finance/conversa";
@@ -401,7 +402,28 @@ export async function POST(request: Request) {
             .catch(() => null);
           pesquisaBlock += blocoSinais(sinais);
         }
-        const context = contextBlock(name, memFor, (related.data ?? []) as { title: string; summary: string; updated_at: string }[]) + extras + (await semantic) + (busca ? blocoBusca((await busca).hits, { lembranca: (await busca).lembranca, blocked, conversaAtual: conversationId }) : "") + google + coreBlock + financeBlock + goalsBlock + comprasBlock + filhosBlock + salarioBlock + pesquisaBlock + listaBlock + avisoFerramentas(agente) + (parsed.data.context ? contextLine(parsed.data.context) : "");
+        // Dieta: bloco completo quando a mensagem é sobre remédio, comida, água, peso ou sintomas (ou a tela Dieta está aberta);
+        // senão, só uma linha avisando que a Dieta está ligada. Sem perfil, nada (a pessoa não usa a Dieta).
+        let dietaBlock = "";
+        if (dietaEnabled()) {
+          try {
+            const { pedeDieta, blocoDieta, linhaDietaCurta } = await import("@/lib/dieta/contexto");
+            const bloq = (t: string) => isSensitive(t) || Boolean(blockedTerm(t, blocked));
+            if (pedeDieta(message) || parsed.data.context?.view === "dieta") {
+              const { carregarResumo } = await import("@/lib/dieta/db");
+              const r = await carregarResumo(supabase, user.id, new Date(Date.now() - 60 * 86_400_000).toISOString().slice(0, 10));
+              if (r && !r.ausente && r.resumo.perfil) dietaBlock = blocoDieta(r.resumo, Date.now(), bloq);
+              else if (r && !r.ausente && pedeDieta(message) && /\b(?:dieta|monjaro|mounjaro|ozempic|tirzepatida|semaglutida)\b/i.test(message)) dietaBlock = blocoDieta({ ...r.resumo, perfil: null }, Date.now());
+            } else {
+              const { carregarPerfil } = await import("@/lib/dieta/db");
+              const p = await carregarPerfil(supabase, user.id);
+              if (p?.perfil) dietaBlock = linhaDietaCurta(p.perfil);
+            }
+          } catch {
+            dietaBlock = "";
+          }
+        }
+        const context = contextBlock(name, memFor, (related.data ?? []) as { title: string; summary: string; updated_at: string }[]) + extras + (await semantic) + (busca ? blocoBusca((await busca).hits, { lembranca: (await busca).lembranca, blocked, conversaAtual: conversationId }) : "") + google + coreBlock + financeBlock + goalsBlock + comprasBlock + filhosBlock + salarioBlock + pesquisaBlock + listaBlock + dietaBlock + avisoFerramentas(agente) + (parsed.data.context ? contextLine(parsed.data.context) : "");
         inputChars = system.length + context.length + turns.reduce((n, t) => n + t.content.length, 0);
         for await (const ev of routeChat({
           system,
@@ -533,7 +555,7 @@ export async function POST(request: Request) {
         if (financeEnabled() && financeRegrasEnabled() && pode(agente, "financas")) acoesOk = acoesPermitidas(agente, completarRegra(acoesOk, pedidoRegra(message)));
         if (acoesOk.length) {
           const { actions, misses } = await resolveAcoes(supabase, user.id, acoesOk, {
-            investLista: listaEnabled(), buscarAtivo: (q) => import("@/lib/investimentos/lista-provedor").then(({ resolverAtivo }) => resolverAtivo(q, { brapiToken: process.env.BRAPI_TOKEN || undefined })),
+            investLista: listaEnabled(), dieta: dietaEnabled(), buscarAtivo: (q) => import("@/lib/investimentos/lista-provedor").then(({ resolverAtivo }) => resolverAtivo(q, { brapiToken: process.env.BRAPI_TOKEN || undefined })),
             listaCompras: listaComprasEnabled(), agendaFilhos: agendaFilhosEnabled(), goals: goalsEnabled(), finance: financeEnabled(), regras: financeRegrasEnabled(), modeling3d: modeling3dEnabled(),
             // Agenda do Google só para achar o evento pelo nome (token da própria pessoa, só no servidor).
             calendar: async (from, to) => events(await accessToken(supabase, user.id), from, to),

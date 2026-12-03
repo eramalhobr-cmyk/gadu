@@ -25,6 +25,21 @@ Pedido do Eduardo: no mínimo 5 frentes em paralelo, cada uma até a publicaçã
 | ~~3D · veredito de impressão~~ | #150: um veredito só (pronto, atenção ou não imprime), furo < 0,4 mm, ponte, medida pedida x gerada, "Abrir no Bambu Studio" |
 | ~~Consumo · editar o teto de cada pessoa~~ | 30/11 |
 
+### Dieta (03/12/2026, aprovada pelo Eduardo)
+| Item | Situação |
+|---|---|
+| ~~9 tabelas com RLS, bucket privado de fotos, tipo `vision` no orçamento~~ | migração `20261202120001_dieta.sql` |
+| ~~Doses, rodízio, curva estimada, estoque~~ | aba Remédio |
+| ~~Refeições, favoritos, foto do prato com estimativa~~ | aba Comida (`DIETA_FOTO_IA_ENABLED`) |
+| ~~Peso, medidas, IMC, meta em Metas, fotos de antes e depois~~ | aba Corpo |
+| ~~Sintomas com alerta, atividade manual~~ | aba Como me sinto |
+| ~~Tudo por voz~~ | ações `dieta_*` com cartão e Desfazer |
+| ~~Cartão no Hoje e lembrete de dose por push~~ | — |
+| ~~Relatório em PDF para o médico~~ | aba Tratamento |
+| Nome: "Dieta" ou "Corpo" | decisão do Eduardo (usado "Dieta") |
+| Health Connect (Android) e Apple Health (iOS) | conversa à parte |
+| Validar no aparelho: foto do prato, push da dose, PDF | no aparelho |
+
 ### Onda 2 · o que sobrou
 | Frente | Depende de |
 |---|---|

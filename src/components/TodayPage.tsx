@@ -6,6 +6,7 @@ import { showNotice, showUndo, UNDO_TEXT } from "@/lib/undo";
 import { Avatar } from "./RobotFace";
 import { Icon, todayKey } from "./ui";
 import { EmptyState, Panel } from "./kit";
+import { DietaHojeCard } from "./DietaHojeCard";
 import { Kpi, KpiRow, Stack } from "./charts";
 import { EVENTO_FALAR, falaHoje } from "@/lib/painel-fala";
 import { formatBRLRound } from "@/lib/finance/money";
@@ -76,6 +77,7 @@ export function TodayPage(props: {
   onOpen: (view: ViewId) => void;
   goalsEnabled: boolean;
   financeEnabled?: boolean;
+  dietaEnabled?: boolean;
   modulePanels?: { view: ViewId; label: string; icon: string; detail: string }[];
 }) {
   const [today, setToday] = useState<Today | null>(null);
@@ -320,6 +322,7 @@ export function TodayPage(props: {
               ))}
             </div>
           )}
+          {props.dietaEnabled && <div className="prog-goals"><DietaHojeCard onOpen={() => props.onOpen("dieta")} /></div>}
           <button className="say-chip" disabled={props.busy} onClick={() => props.onAsk(goals ? "Como estou nas minhas metas?" : "Como foi o meu dia até agora?")}><Icon name="mic" size={14} />{goals ? "“Como estou nas minhas metas?”" : "“Como foi o meu dia até agora?”"}</button>
         </section>
 

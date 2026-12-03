@@ -8,6 +8,9 @@ import { buscaSignificadoEnabled } from "@/lib/busca-significado";
 import { indexarComOrcamento, indexarMensagens, type ParaIndexar } from "@/lib/busca-significado-servidor";
 import { aplicarRegras, carregarRegrasEmail } from "@/lib/email-regras";
 import { insights } from "@/lib/insights";
+import { diaSP, lembreteDaDose } from "@/lib/dieta/calculos";
+import { dietaEnabled } from "@/lib/dieta/flag";
+import type { Dose, Perfil } from "@/lib/dieta/tipos";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { redeDeSeguranca, retencaoDeErros } from "@/lib/telemetria/avisar";
 import { capturarErroServidor } from "@/lib/telemetria/capturar";
@@ -170,6 +173,29 @@ async function indexing(db: Db) {
 }
 
 // Reconciliação do orçamento: marca reservas vencidas (que já não contam no teto). Sem a migração, não faz nada.
+// Dieta: lembrete da dose no horário que a pessoa escolheu (uma vez por dia, reservado antes de enviar).
+async function dietaLembretes(db: Db) {
+  if (!dietaEnabled()) return 0;
+  const { data: perfis, error } = await db.from("dieta_perfil").select("*").eq("lembrete_ativo", true).not("hora_lembrete", "is", null).limit(500);
+  if (error) return error.code === "42P01" ? 0 : Promise.reject(new Error(error.message));
+  if (!perfis?.length) return 0;
+  const blocked = await blockedIds(db);
+  const agora = Date.now();
+  const hoje = diaSP(agora);
+  let sent = 0;
+  for (const p of perfis as unknown as Perfil[]) {
+    const uid = (p as unknown as { user_id: string }).user_id;
+    if (blocked.has(uid)) continue;
+    const { data: doses } = await db.from("dieta_doses").select("id, aplicada_em, dose_mg, local").eq("user_id", uid).order("aplicada_em", { ascending: false }).limit(10);
+    const aviso = lembreteDaDose(p, (doses ?? []) as unknown as Dose[], agora);
+    if (!aviso) continue;
+    const { data: claimed } = await db.from("dieta_perfil").update({ ultimo_lembrete: hoje }).eq("user_id", uid).or(`ultimo_lembrete.is.null,ultimo_lembrete.lt.${hoje}`).select("user_id");
+    if (!claimed?.length) continue; // outro tick já reservou
+    sent += await push(db, uid, { title: aviso.titulo, body: aviso.texto, url: "/app?tab=dieta", tag: `dieta-dose-${hoje}` });
+  }
+  return sent;
+}
+
 async function expireReservations(db: Db) {
   const { data, error } = await db.rpc("expire_ai_reservations");
   if (error) return error.code === "PGRST202" || error.code === "42883" ? 0 : Promise.reject(new Error(error.message));
@@ -185,10 +211,10 @@ export async function GET(request: Request) {
     return NextResponse.json({ ok: false, reason: "not_configured" });
   }
   // Monitoramento de erros: rede de segurança do alerta (avisa o que o aviso imediato perdeu) e retenção de 30 dias (1x por hora).
-  const [r, b, ev, ix, rs, al, rt] = await Promise.allSettled([reminders(db), briefings(db), evenings(db), indexing(db), expireReservations(db), redeDeSeguranca(db), retencaoDeErros(db)]);
+  const [r, b, ev, ix, rs, al, rt, dt] = await Promise.allSettled([reminders(db), briefings(db), evenings(db), indexing(db), expireReservations(db), redeDeSeguranca(db), retencaoDeErros(db), dietaLembretes(db)]);
   const val = (x: PromiseSettledResult<number>) => (x.status === "fulfilled" ? x.value : -1);
-  const out = { ok: true, reminders: val(r), briefings: val(b), evenings: val(ev), indexed: val(ix), expired: val(rs), errorAlerts: val(al), errorsPruned: val(rt) };
-  for (const [k, x] of Object.entries({ r, b, ev, ix, rs })) {
+  const out = { ok: true, reminders: val(r), briefings: val(b), evenings: val(ev), indexed: val(ix), expired: val(rs), errorAlerts: val(al), errorsPruned: val(rt), dieta: val(dt) };
+  for (const [k, x] of Object.entries({ r, b, ev, ix, rs, dt })) {
     if (x.status !== "rejected") continue;
     console.error("cron com falha", k, x.reason instanceof Error ? x.reason.message.slice(0, 160) : "erro");
     await capturarErroServidor(x.reason, { rota: "/api/cron/tick" });

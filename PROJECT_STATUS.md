@@ -1,5 +1,7 @@
 # GaDu · Situação do projeto
 
+**Dieta (03/12/2026):** acompanhamento para quem usa remédio GLP-1, com doses, rodízio, estoque, refeições (com foto do prato), peso e medidas, fotos de antes e depois, sintomas, atividade, lembrete de dose e PDF para o médico. Tudo por voz. Migração `dieta` com 9 tabelas e bucket privado. Falta validar no aparelho. [Detalhes](docs/FEATURE-DIETA.md).
+
 **Onda 2 (02/12/2026):** publicadas a conversa por voz mais fluida, Minha lista de investimentos, regras do Financeiro, recomendações das metas, busca por significado nas conversas e o veredito de impressão do 3D. Três migrações aplicadas (`invest_lista`, `fin_regras`, `busca_significado`). Falta validar no aparelho. [Prioridades](ROADMAP.md).
 
 **Onda 1 (29/11/2026):** publicados Investimentos com sinais de compra/manter/venda (IA dos EUA e líderes da B3, com backtest), Lembretes com tela própria, consumo de IA por pessoa e Financeiro pela conversa, além do Design System etapa 2 (sem mudança visual). **Onda 1 completa.** Esperam aprovação: registro do Financeiro, teto por pessoa e voz natural. [Prioridades](ROADMAP.md).

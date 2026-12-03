@@ -204,6 +204,11 @@ Tudo o que dá para fazer tocando no app precisa dar para fazer pela conversa, f
 | Financeiro | criar e remover regra de classificação | sim | `regra_criar`, `regra_remover` (PR #151), cartão com confirmação | — |
 | Investimentos | ver sinais de uma ação ou de um grupo | sim (só leitura) | bloco de sinais calculados na conversa (PR #143) | — |
 | Investimentos | incluir e tirar papel da Minha lista | sim | `invest_lista_adicionar`, `invest_lista_remover` (PR #152), cartão e Desfazer | — |
+| Dieta | registrar dose, refeição, água, peso e medidas, sintoma, atividade, compra do remédio | sim | `dieta_dose`, `dieta_refeicao`, `dieta_agua`, `dieta_medida`, `dieta_sintoma`, `dieta_atividade`, `dieta_estoque`; cartão e Desfazer | foto do prato e foto do corpo só pela tela |
+| Dieta | mudar o tratamento (dose, dia, lembrete, metas) e ligar a Dieta | sim | `dieta_perfil` (Desfazer volta o anterior) | — |
+| Dieta | apagar registro | sim | `dieta_apagar` (o mais recente do tipo; Desfazer grava de novo) | apagar um registro antigo específico só pela tela |
+| Dieta | ver próxima dose, proteína que falta, peso, sintomas | sim (só leitura) | bloco DIETA na conversa | — |
+| Dieta | relatório em PDF, exportar, apagar tudo | não | só na tela (arquivo para baixar ou ação destrutiva) | por desenho |
 | Metas | o que priorizar | sim (só leitura) | intenção `priorizar` com ritmo e prazo reais (PR #149) | — |
 | Memória | buscar por assunto nas conversas | sim (só leitura) | perguntas de lembrança citam data e conversa (PR #153) | — |
 | Tarefas | criar | sim | `"tarefas"` (cria na hora; cartão com Desfazer desde o PR #42) | — |
