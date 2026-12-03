@@ -85,8 +85,7 @@ export function FinanceiroPage() {
 
         {data && (
           <>
-            <Resumo r={data.resumo} previsao={data.previsao} />
-            <FinPainel ano={ano} mes={mes} versao={data} resumo={data.resumo} onTetos={() => setTab("tetos")} />
+            <Resumo r={data.resumo} previsao={data.previsao} parte="topo" />
             <div className="seg" role="tablist" aria-label="Seções do Financeiro">
               <button role="tab" id="tab-contas" aria-selected={tab === "contas"} aria-controls="pn-contas" onClick={() => setTab("contas")}>Contas</button>
               <button role="tab" id="tab-dia" aria-selected={tab === "dia"} aria-controls="pn-dia" onClick={() => setTab("dia")}>Dia a dia</button>
@@ -100,6 +99,14 @@ export function FinanceiroPage() {
                 : tab === "tetos"
                   ? <div role="tabpanel" id="pn-tetos" aria-labelledby="tab-tetos" className="stack"><TetosAno ano={ano} mes={mes} versao={data} run={run} /></div>
                   : <div role="tabpanel" id="pn-salario" aria-labelledby="tab-salario"><SalarioSimulador config={data.config} itens={data.itens} ano={ano} mes={mes} run={run} /></div>}
+            {/* UX-8: o resto dos números fica recolhido no fim, para as abas ficarem logo abaixo do saldo. */}
+            <details className="fin-mais">
+              <summary>Mais números do mês</summary>
+              <div className="stack">
+                <Resumo r={data.resumo} previsao={data.previsao} parte="resto" />
+                <FinPainel ano={ano} mes={mes} versao={data} resumo={data.resumo} onTetos={() => setTab("tetos")} />
+              </div>
+            </details>
           </>
         )}
     </ModuleScreen>
@@ -107,10 +114,10 @@ export function FinanceiroPage() {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-function Resumo({ r, previsao }: { r: ResumoMensal; previsao: PrevisaoRecebimento | null }) {
+function Resumo({ r, previsao, parte }: { r: ResumoMensal; previsao: PrevisaoRecebimento | null; parte: "topo" | "resto" }) {
   const vazio = r.receitas === 0 && r.despesas === 0;
   const maxCat = Math.max(0, ...r.diaADia.porCategoria.map((c) => c.total));
-  return (
+  if (parte === "topo") return (
     <>
       <Panel title="Saldo do mês" icon="coin">
         {vazio ? <EmptyState icon="coin" title="Nada lançado neste mês" text="Cadastre suas contas e receitas na aba Contas e lance os gastos em Dia a dia. Os números aparecem aqui." phrase="Gastei 45 no mercado no pix" /> : (
@@ -122,6 +129,11 @@ function Resumo({ r, previsao }: { r: ResumoMensal; previsao: PrevisaoRecebiment
           </>
         )}
       </Panel>
+      {r.avisos.map((a) => <p key={a} className="fin-warn" role="note"><Icon name="lock" size={16} />{a}</p>)}
+    </>
+  );
+  return (
+    <>
       {!vazio && (
         <div className="kpis" aria-label="Resumo do mês">
           <div className="kpi"><span className="n fin-num">{formatBRLRound(r.receitas)}</span><span className="l">Receitas</span></div>
@@ -130,7 +142,6 @@ function Resumo({ r, previsao }: { r: ResumoMensal; previsao: PrevisaoRecebiment
           <div className="kpi"><span className="n fin-num">{formatBRLRound(r.aPagar)}</span><span className="l">A pagar</span></div>
         </div>
       )}
-      {r.avisos.map((a) => <p key={a} className="fin-warn" role="note"><Icon name="lock" size={16} />{a}</p>)}
       {previsao?.proximo && (
         <Panel title="Até o próximo recebimento" icon="calendar">
           <p>{previsao.proximo.rotulo}: <b className="fin-num">{formatBRL(previsao.proximo.valor)}</b> em {br(previsao.proximo.data)} ({previsao.proximo.dias === 1 ? "amanhã" : `em ${previsao.proximo.dias} dias`}){previsao.proximo.estimado ? " · estimado" : ""}.</p>

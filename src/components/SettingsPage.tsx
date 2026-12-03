@@ -137,7 +137,7 @@ export function SettingsPage(props: {
         </section>
 
         <section className="set-group" id="g-custos" aria-labelledby="h-custos">
-          <h2 id="h-custos">Custos de IA</h2>
+          <h2 id="h-custos">Uso de IA</h2>
           <div className="set-cards"><SpendCard /><UsoDetalhado /></div>
         </section>
 
@@ -196,7 +196,7 @@ export function SettingsPage(props: {
 const GROUPS = [
   { id: "g-aparencia", label: "Aparência e voz" },
   { id: "g-conexoes", label: "Avisos e conexões" },
-  { id: "g-custos", label: "Custos de IA" },
+  { id: "g-custos", label: "Uso de IA" },
   { id: "g-conta", label: "Conta e privacidade" },
   { id: "g-ajuda", label: "Ajuda" },
 ];
@@ -254,6 +254,9 @@ function SpendCard() {
             Disponível: {usd(Math.max(0, u.monthlyBudget - u.total - (u.reserved ?? 0)))}
             {(u.reserved ?? 0) > 0 ? ` · ${usd(u.reserved ?? 0)} reservado para respostas em andamento` : ""}
           </div>
+          {/* UX-8: motores e limites por fornecedor ficam recolhidos (assunto técnico). */}
+          <details className="set-mais">
+          <summary>Detalhes por motor de IA</summary>
           {rows.map((r) => {
             const spent = u.spent[r.id];
             const limit = u.budgets[r.id];
@@ -285,8 +288,9 @@ function SpendCard() {
               <button className="btn" onClick={() => { setEdit({ anthropic: String(u.budgets.anthropic), gateway: String(u.budgets.gateway) }); setMsg(""); }}>Ajustar limites</button>
             )}
           </div>
-          {msg && <span className="muted" role="status">{msg}</span>}
           <p className="muted m0 fs-sm">Ao chegar no limite de um motor, o GaDu passa para o outro. Com os dois no limite, ele para até o próximo mês.</p>
+          </details>
+          {msg && <span className="muted" role="status">{msg}</span>}
         </>
       )}
     </section>

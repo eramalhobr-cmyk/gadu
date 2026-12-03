@@ -112,7 +112,7 @@ describe("app com login", () => {
     } }));
     await mercado.getByRole("button", { name: "Abrir Investimentos" }).click();
     await p.getByRole("tab", { name: "Acompanhados" }).waitFor();
-    await p.getByText("Não é recomendação de investimento.", { exact: false }).first().waitFor();
+    await p.getByText("Não é recomendação de investimento", { exact: false }).first().waitFor();
     await p.context().close();
   });
 
@@ -126,11 +126,12 @@ describe("app com login", () => {
     } }));
     await p.route("**/api/investimentos", (r) => r.fulfill({ status: 503, json: { error: "fonte_desligada" } }));
     await p.goto(`${BASE}/app?tab=hoje`);
+    await p.getByRole("button", { name: "Ver números do mês" }).click();
     await p.getByText("Nenhuma despesa registrada neste mês.").waitFor();
     await p.getByText("Nenhum gasto do dia a dia neste período.").waitFor();
     await p.getByText("Nenhum limite por categoria definido.").waitFor();
     await p.getByText("Nenhuma meta cadastrada.").waitFor();
-    await p.getByText("Conecte a brapi para ver a variação das ações.").waitFor();
+    await p.getByText("A variação das ações não está disponível agora.").waitFor();
     assert.equal(await p.locator(".today-charts").getByRole("img").count(), 0);
     assert.equal(await overflowX(p), 0);
     await p.context().close();

@@ -63,7 +63,7 @@ export function NotaDoDia() {
           <ul>{nota.nota.analistas.map((a) => <li key={a.id}><b>{a.nome}:</b> {a.texto}</li>)}</ul>
         </details>
       )}
-      {nota.aviso && <p className="muted small">{nota.aviso}</p>}
+      <p className="muted small">Escrita por IA.</p>
     </div>
   );
 }
@@ -102,7 +102,6 @@ export function SugestoesPainel({ versao, onAsk, busy }: { versao: number; onAsk
           </ul>
           {s.dados.indisponiveis.length > 0 && <p className="muted small">Sem dados agora: {s.dados.indisponiveis.join(", ")}.</p>}
         </>)}
-      <p className="muted small" role="note">{s.estado === "ok" ? s.dados.aviso : AVISO_SUGESTOES}</p>
     </section>
   );
 }

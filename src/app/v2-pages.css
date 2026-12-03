@@ -388,7 +388,7 @@ button.pj-card:hover { border-color: color-mix(in srgb, var(--c) 55%, transparen
 .fin-row .t { display: block; overflow-wrap: anywhere; }
 .fin-pend { font-style: normal; font-size: var(--fs-sm); color: var(--amb); }
 .fin-row .s { display: block; color: var(--ink-3); font-size: var(--fs-sm); }
-.fin-row.paid .t { color: var(--ink-3); text-decoration: line-through; }
+.fin-row.paid .t { color: var(--ink-2); }
 .fin-val { min-height: var(--touch); padding: 0 var(--s-2); border: 0; background: none; color: var(--ink); border-radius: var(--r-md); }
 .fin-val:hover { background: var(--wash); }
 .fin-edit { display: grid; gap: var(--s-3); padding: var(--s-3); margin: var(--s-1) 0 var(--s-2); border: 1px solid var(--line-2); border-radius: var(--r-lg); background: var(--surface-2); }
@@ -529,3 +529,10 @@ button.pj-card:hover { border-color: color-mix(in srgb, var(--c) 55%, transparen
 .adm-consumo .teto-form { display: flex; flex-direction: column; gap: var(--s-2); padding: var(--s-3); border: 1px solid var(--line); border-radius: var(--r-md); }
 .adm-consumo .teto-form .btn { min-height: 44px; }
 .adm-consumo .teto-form .field { max-width: 220px; }
+
+/* UX-8: números extras do Financeiro recolhidos no fim da tela. */
+.fin-mais { border: 1px solid var(--line); border-radius: var(--r-3, 12px); padding: var(--s-3) var(--s-4); }
+.fin-mais > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 600; }
+.fin-mais[open] > summary { margin-bottom: var(--s-3); }
+.set-mais > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 600; }
+.set-mais[open] { display: grid; gap: var(--s-3); }

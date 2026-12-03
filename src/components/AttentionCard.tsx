@@ -33,6 +33,8 @@ export function AttentionCard(props: {
   pendingMemories: number;
   /** Quantos itens pedem atenção (para a frase do topo). */
   onCount?: (n: number) => void;
+  /** O Hoje já mostra o convite para conectar o Google: não repete "não está conectada" aqui. */
+  googleInvite?: boolean;
 }) {
   const [data, setData] = useState<Data | null>(null);
   const [goals, setGoals] = useState<Goals | null>(null);
@@ -79,7 +81,7 @@ export function AttentionCard(props: {
 
   // Sem o Core (CORE_MVP=0), a lista some, como antes.
   if (data && !data.enabled) return null;
-  const unavailable = data?.unavailable ?? [];
+  const unavailable = (data?.unavailable ?? []).filter((u) => !(props.googleInvite && u.reason === "not_connected"));
   const reconnect = unavailable.some((u) => u.reason !== "error");
 
   /** "Não é importante" num e-mail: grava a regra (memória aprovada) e recarrega a lista na hora. */
@@ -190,7 +192,7 @@ export function AttentionCard(props: {
                     <span className="t wrap-t">{m.titulo}</span>
                     <span className="s">Meta · {SITUACAO_LABEL[m.situacao]}{m.semDados ? " · sem registros" : ` · ${m.pct}%`}</span>
                   </div>
-                  <div className="attn-acts"><button className="btn btn-sm" onClick={() => props.onOpen("metas")}>Metas</button></div>
+                  <div className="attn-acts"><button className="btn btn-sm" onClick={() => props.onOpen("metas")} aria-label={`Ver a meta ${m.titulo}`}>Ver</button></div>
                 </div>
               ))}
               {tetos.map((t) => (
@@ -200,7 +202,7 @@ export function AttentionCard(props: {
                     <span className="t wrap-t">{t.nivel === "estourou" ? `${t.categoria} estourou o teto do mês` : `${t.categoria} passou de 80% do teto`}</span>
                     <span className="s">Financeiro · {brl(t.gasto)} de {brl(t.valor)} ({t.pct}%)</span>
                   </div>
-                  <div className="attn-acts"><button className="btn btn-sm" onClick={() => props.onOpen("financeiro")}>Financeiro</button></div>
+                  <div className="attn-acts"><button className="btn btn-sm" onClick={() => props.onOpen("financeiro")} aria-label={`Ver gastos de ${t.categoria}`}>Ver</button></div>
                 </div>
               ))}
               {props.pendingMemories > 0 && (

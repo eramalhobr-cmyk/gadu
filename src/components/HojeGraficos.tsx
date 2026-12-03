@@ -5,6 +5,7 @@ import { formatBRL } from "@/lib/finance/money";
 import type { Acumulado, StatusTeto } from "@/lib/finance/tetos";
 import { ACOMPANHADOS, type Papel } from "@/lib/investimentos/cotacoes";
 import { Bars, Meter, Stack } from "./charts";
+import { Icon } from "./ui";
 
 type GastoMes = { pago: number; previsto: number };
 type Mercado =
@@ -92,12 +93,17 @@ export function HojeGraficos({ gasto, financeiro, falhaFinanceiro, mesFinanceiro
     void ler();
     return () => ctrl.abort();
   }, []);
+  // No celular os gráficos começam recolhidos (o Hoje fica curto); no computador sempre aparecem (CSS).
+  const [aberto, setAberto] = useState(false);
   const papeis = mercado.estado === "carregado" ? mercado.papeis : [];
   const escala = Math.max(1, ...papeis.map((p) => Math.abs(p.dia ?? 0)));
   const temVariacao = papeis.some((p) => p.dia !== null);
 
   return (
-    <div className="today-charts">
+    <div className={`today-charts${aberto ? "" : " fechado"}`}>
+      <button className="btn tc-toggle" aria-expanded={aberto} onClick={() => setAberto((a) => !a)}>
+        <Icon name="coin" size={18} />{aberto ? "Esconder números do mês" : "Ver números do mês"}
+      </button>
       {financeiro && (
         <section className="band hud-frame today-chart" aria-labelledby="hoje-financas">
           <div className="today-chart-head">
@@ -120,10 +126,10 @@ export function HojeGraficos({ gasto, financeiro, falhaFinanceiro, mesFinanceiro
           <button className="btn btn-sm" onClick={() => onOpen("investimentos")}>Abrir Investimentos</button>
         </div>
         {mercado.estado === "carregando" ? <p className="muted">Carregando cotações…</p>
-          : mercado.estado === "desconectado" ? <p className="muted">Conecte a brapi para ver a variação das ações.</p>
+          : mercado.estado === "desconectado" ? <p className="muted">A variação das ações não está disponível agora.</p>
             : temVariacao ? (
               <>
-                <p className="muted">Variação no dia · fonte brapi</p>
+                <p className="muted">Variação no dia</p>
                 <ul className="today-market" aria-label="Variação percentual diária das ações acompanhadas">
                   {ACOMPANHADOS.map(({ ticker }) => {
                     const papel = papeis.find((p) => p.ticker === ticker);
