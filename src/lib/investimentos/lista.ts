@@ -73,7 +73,7 @@ export function acharNaLista(itens: readonly ItemLista[], busca: string): ItemLi
 // ---- Conversa -----------------------------------------------------------------------------------------------------------
 
 const t = (m: string) => normalizar(m);
-const SOBRE_LISTA = /\b(?:minha lista|lista de (?:acoes|papeis|investimentos?|acompanhamento)|na lista|da lista|nessa lista|lista de acompanhados)\b/;
+const SOBRE_LISTA = /\b(?:minha lista|minhas acoes|lista de (?:acoes|papeis|investimentos?|acompanhamento)|na lista|da lista|nessa lista|lista de acompanhados)\b/;
 const OUTRA_LISTA = /\b(?:compras?|mercado|supermercado|feira|tarefas?|afazeres)\b/;
 const MUDAR = /\b(?:acompanh\w*|adicion\w*|inclu\w*|coloc\w*|poe|bota|tira|tirar|remov\w*|exclu\w*|apag\w*|segu\w*|para de acompanhar)\b/;
 const SINAIS_DA_LISTA = /\b(?:como (?:esta|estao|anda|andam|vai|vao)|sinal|sinais|compr\w*|vend\w*|analise|tendencia|desempenho|resultado|subindo|caindo)\b/;

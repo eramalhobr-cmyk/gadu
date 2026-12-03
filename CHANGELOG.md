@@ -1,5 +1,10 @@
 # GaDu · Changelog
 
+## 03/12/2026 · Investimentos · sugestões de hoje (Claude Code)
+- **Sugestões de hoje:** para cada papel da Minha lista (ou dos Acompanhados, com a lista vazia), comprar, manter ou vender, com o motivo principal e o que mudou desde o pregão anterior. Painel no topo de Investimentos, cartão "Investimentos hoje" no Hoje e pergunta por voz ("quais as sugestões de hoje para minhas ações?"). Usa o motor de sinais que já existia, sem banco novo e sem custo de IA além da resposta da conversa. Rota `GET /api/investimentos/sugestoes` (`INVESTIMENTOS_SINAIS_ENABLED`). O GaDu não envia ordem nem move dinheiro.
+- **Minha lista por voz:** novas frases de exemplo ("inclui a Vale nas minhas ações", "exclui a Petrobras das minhas ações"); funciona em qualquer tela, inclusive no Financeiro.
+- Roadmap: #155 marcado como publicado.
+
 ## 03/12/2026 · Dieta (Claude Code)
 - **Dieta para quem usa remédio GLP-1 (#157):** doses com rodízio de locais e próxima dose, curva estimada do remédio, estoque e custo, refeições por texto, favoritos e foto do prato (estimativa pela IA; a foto não é guardada), metas de proteína, água e fibra, peso e medidas com IMC e meta em Metas, fotos de antes e depois em pasta privada, sintomas com alerta, atividade manual, sequências e conquistas, lembrete de dose por push e relatório em PDF para o médico. Tudo por voz (`dieta_*`), com confirmação. Cartão na tela Hoje. Migração `20261202120001_dieta.sql` aplicada (9 tabelas, bucket privado `dieta-fotos`, tipo `vision` no orçamento); `DIETA_ENABLED` e `DIETA_FOTO_IA_ENABLED`. Nome provisório "Dieta" (alternativa: "Corpo"). [Detalhes](docs/FEATURE-DIETA.md).
 

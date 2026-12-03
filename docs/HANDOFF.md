@@ -1,5 +1,16 @@
 # GaDu · Diário de bordo entre IAs
 
+## 03/12/2026 · Claude Code · Investimentos: sugestões de hoje
+
+Pedido do Eduardo (outra conversa): ações por voz, sugestão diária de comprar, vender ou manter para ações e fundos (inclusive Itaú), só como sugestão. Duas entregas:
+- **A (sem banco):** sugestões de hoje das ações. `sugestoes.ts`, `sugestoes-carga.ts`, rota `/api/investimentos/sugestoes`, `InvestSugestoes.tsx` (painel e cartão do Hoje), bloco na conversa. `analise.ts` ganhou `sinalOntem`.
+- **B (alto risco):** fundos da CVM, com a tabela `invest_fundos`, em PR separado e rascunho até a aprovação.
+
+**Atenção:**
+- "Incluir e tirar ações por voz" já existia (#152). Só ganhou frases de exemplo; teste novo prova que funciona com a tela Financeiro aberta.
+- Nada do TradingAgents nem do fundosbr foi copiado: só o método (analistas que votam), e o leitor dos arquivos da CVM é próprio.
+- Custo novo (nota diária por IA, dados fundamentais) só com ok do Eduardo.
+
 ## 03/12/2026 · Claude Code · Dieta publicada (#157)
 
 PR #157, merge `7c3172e`, CI verde, deploy de produção pronto. Migração aplicada antes do merge e conferida por SQL: 9 tabelas com RLS (6 políticas cada, 2 restritivas), nada para anon, bucket `dieta-fotos` privado (3 MB, só JPEG) com 3 políticas por pasta, `server_reserve_ai_budget` com `vision` e só para `service_role` (md5 do corpo anterior conferido igual ao do repositório). Produção: `img-src` da CSP com o host do Supabase. Feature completa aprovada pelo Eduardo, em [docs/FEATURE-DIETA.md](FEATURE-DIETA.md). Migração `20261202120001_dieta.sql`: 9 tabelas `dieta_*`, bucket privado `dieta-fotos` e o tipo `vision` no orçamento de IA (corpo de `server_reserve_ai_budget` igual ao de `20261130150001`, mais `vision`).

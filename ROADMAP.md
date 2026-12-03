@@ -40,10 +40,20 @@ Pedido do Eduardo: no mínimo 5 frentes em paralelo, cada uma até a publicaçã
 | Health Connect (Android) e Apple Health (iOS) | conversa à parte |
 | Validar no aparelho: foto do prato, push da dose, PDF | no aparelho |
 
+### Investimentos · sugestões diárias (03/12/2026)
+Pedido do Eduardo: incluir e tirar ações por voz; sugestão diária de comprar, vender ou manter para ações e fundos, inclusive do Itaú. Só sugestão: ele aplica no Itaú; o GaDu não envia ordem nem move dinheiro.
+
+| Item | Situação |
+|---|---|
+| ~~Incluir e tirar ações da lista por voz, em qualquer tela (também no Financeiro)~~ | já existia (#152); frases "inclui… nas minhas ações" e "exclui… das minhas ações" |
+| ~~Sugestões de hoje das ações: comprar, manter ou vender, o que mudou desde ontem~~ | painel em Investimentos, cartão no Hoje, pergunta por voz (sem banco novo, sem custo) |
+| Fundos (CVM, inclusive Itaú): buscar, acompanhar e sugerir aplicar mais, manter ou resgatar | em PR, aguarda aprovação da migração `invest_fundos` |
+| Nota diária por IA no briefing (método de debate do TradingAgents) | aguarda ok de custo |
+
 ### Onda 2 · o que sobrou
 | Frente | Depende de |
 |---|---|
-| Textos sem cara de IA (unslop): guias, teste de textos e fala sem muletas | PR #155 em CI |
+| ~~Textos sem cara de IA (unslop): guias, teste de textos e fala sem muletas~~ | publicado (#155) |
 | Regra de estilo no prompt do chat (sem elogio de abertura, sem "vale lembrar", sem emoji) | decisão do Eduardo |
 | Investimentos · dados fundamentais de fonte confiável e teste mais longo, depois nota diária no briefing com teto | aprovação (custo) |
 | Rascunho de resposta no Gmail, com aprovação | permissão no Google Cloud |

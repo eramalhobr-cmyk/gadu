@@ -203,7 +203,8 @@ Tudo o que dá para fazer tocando no app precisa dar para fazer pela conversa, f
 | Financeiro | conta paga com mês e valor, lançar fixos, confirmar gasto "a confirmar" | sim | `conta_paga`, `conta_lancar_fixos`, `gasto_confirmar` (PR #145), cartão e Desfazer | — |
 | Financeiro | criar e remover regra de classificação | sim | `regra_criar`, `regra_remover` (PR #151), cartão com confirmação | — |
 | Investimentos | ver sinais de uma ação ou de um grupo | sim (só leitura) | bloco de sinais calculados na conversa (PR #143) | — |
-| Investimentos | incluir e tirar papel da Minha lista | sim | `invest_lista_adicionar`, `invest_lista_remover` (PR #152), cartão e Desfazer | — |
+| Investimentos | incluir e tirar papel da Minha lista | sim | `invest_lista_adicionar`, `invest_lista_remover` (PR #152), cartão e Desfazer; em qualquer tela, inclusive Financeiro | — |
+| Investimentos | sugestões de hoje (comprar, manter ou vender; o que mudou) | sim (só leitura) | bloco de sugestões na conversa (`sugestoes.ts`) | — |
 | Dieta | registrar dose, refeição, água, peso e medidas, sintoma, atividade, compra do remédio | sim | `dieta_dose`, `dieta_refeicao`, `dieta_agua`, `dieta_medida`, `dieta_sintoma`, `dieta_atividade`, `dieta_estoque`; cartão e Desfazer | foto do prato e foto do corpo só pela tela |
 | Dieta | mudar o tratamento (dose, dia, lembrete, metas) e ligar a Dieta | sim | `dieta_perfil` (Desfazer volta o anterior) | — |
 | Dieta | apagar registro | sim | `dieta_apagar` (o mais recente do tipo; Desfazer grava de novo) | apagar um registro antigo específico só pela tela |
