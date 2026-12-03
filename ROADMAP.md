@@ -4,14 +4,14 @@
 
 Pedido do Eduardo: no mínimo 5 frentes em paralelo, cada uma até a publicação. Uma branch e um PR por frente, e só entra no `main` com o CI verde. O que mexe em banco ou custo espera aprovação antes de ir para produção.
 
-### Prioridade do Eduardo (03/12/2026): Mandar para o GaDu, atalhos e assinaturas
+### Prioridade do Eduardo (03/12/2026): Mandar para o GaDu, atalhos e assinaturas · publicado (#165)
 Escolhidas pelo Eduardo entre 6 ideias novas ("Vamos priorizar os itens 2, 5 e 6"). Sem banco novo e sem IA paga.
 
 | Item | Situação |
 |---|---|
-| ~~Atalhos no ícone do app: Falar, Lançar gasto, Tomei o remédio, Lista de compras~~ | desenvolvido e testado (`manifest.webmanifest`, `?start=falar`, `?acao=gasto`, `?acao=dose`) |
-| ~~Mandar para o GaDu: Compartilhar do celular → leitor de boleto e Pix (código de barras, linha digitável, Pix copia e cola e QR), sem IA, lido no aparelho~~ | desenvolvido e testado (`share_target`, `public/sw.js`, `/compartilhar`, `LerBoleto.tsx`, `src/lib/finance/boleto.ts`); botão "Ler boleto ou Pix" em Contas, também no iPhone (colar ou foto) |
-| ~~Assinaturas e aumentos escondidos: total por mês e por ano, aumento de preço, serviços do mesmo tipo; "quanto gasto com assinaturas?"~~ | desenvolvido e testado (`src/lib/finance/assinaturas.ts`, `/api/finance/assinaturas`, `FinAssinaturas.tsx`, fonte `finance` do Core) |
+| ~~Atalhos no ícone do app: Falar, Lançar gasto, Tomei o remédio, Lista de compras~~ | publicado (#165; `manifest.webmanifest`, `?start=falar`, `?acao=gasto`, `?acao=dose`) |
+| ~~Mandar para o GaDu: Compartilhar do celular → leitor de boleto e Pix (código de barras, linha digitável, Pix copia e cola e QR), sem IA, lido no aparelho~~ | publicado (#165; `share_target`, `public/sw.js`, `/compartilhar`, `LerBoleto.tsx`, `src/lib/finance/boleto.ts`); botão "Ler boleto ou Pix" em Contas, também no iPhone (colar ou foto) |
+| ~~Assinaturas e aumentos escondidos: total por mês e por ano, aumento de preço, serviços do mesmo tipo; "quanto gasto com assinaturas?"~~ | publicado (#165; `src/lib/finance/assinaturas.ts`, `/api/finance/assinaturas`, `FinAssinaturas.tsx`, fonte `finance` do Core) |
 | Mandar para o GaDu com IA: comprovante, extrato em PDF e receita médica | **espera o ok do Eduardo para o custo** (estimativa no HANDOFF de 03/12, 11:20) |
 | Validar no aparelho: atalhos (segurar o ícone), Compartilhar um boleto e um Pix de outro app, foto do código, painel de assinaturas | no aparelho (Android; o iPhone não tem Compartilhar para apps da web, usa o botão em Contas) |
 
