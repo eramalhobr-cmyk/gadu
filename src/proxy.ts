@@ -14,7 +14,8 @@ export async function proxy(request: NextRequest) {
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ""}`,
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob: https://lh3.googleusercontent.com",
+    // Fotos da Dieta: links assinados do Storage do Supabase (mesmo host do connect-src, sem ws).
+    ["img-src 'self' data: blob: https://lh3.googleusercontent.com", ...supaSources.filter((x) => x.startsWith("http"))].join(" "),
     "font-src 'self'",
     ["connect-src 'self'", ...supaSources].join(" "),
     "media-src 'self' blob:",

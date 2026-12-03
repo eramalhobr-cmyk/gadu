@@ -10,6 +10,7 @@ import { comprasEnabled } from "@/lib/compras/flag";
 import { agendaFilhosEnabled } from "@/lib/filhos/flag";
 import { goalsEnabled } from "@/lib/goals/flag";
 import { modeling3dEnabled } from "@/lib/3d/flag";
+import { dietaEnabled } from "@/lib/dieta/flag";
 import { parseTheme, THEME_COOKIE } from "@/lib/theme";
 import { APP_VERSION } from "@/lib/config";
 import { accessOf } from "@/lib/access";
@@ -55,12 +56,13 @@ export async function loadApp({ google, tab, start }: AppParams = {}) {
       version: APP_VERSION,
       morningLink: morning,
       // FINANCE_ENABLED=0 e GOALS_ENABLED=0 escondem a tela: o endereço ?tab=financeiro (ou metas) volta para o Hoje.
-      initialView: (() => { const v = parseView(tab, access.admin); return ((v === "financeiro" && !financeEnabled()) || (v === "metas" && !goalsEnabled()) || (v === "lista_compras" && !listaComprasEnabled()) || (v === "compras" && !comprasEnabled()) || (v === "filhos" && !agendaFilhosEnabled()) ? null : v) ?? (google ? "conversa" : "hoje"); })(),
+      initialView: (() => { const v = parseView(tab, access.admin); return ((v === "financeiro" && !financeEnabled()) || (v === "metas" && !goalsEnabled()) || (v === "lista_compras" && !listaComprasEnabled()) || (v === "compras" && !comprasEnabled()) || (v === "filhos" && !agendaFilhosEnabled()) || (v === "dieta" && !dietaEnabled()) ? null : v) ?? (google ? "conversa" : "hoje"); })(),
       financeEnabled: financeEnabled(),
       goalsEnabled: goalsEnabled(),
       listaComprasEnabled: listaComprasEnabled(),
       comprasEnabled: comprasEnabled(),
       agendaFilhosEnabled: agendaFilhosEnabled(),
+      dietaEnabled: dietaEnabled(),
       naturalVoiceEnabled: falaNaturalEnabled(),
       modeling3dEnabled: modeling3dEnabled(),
       initialTheme: parseTheme((await cookies()).get(THEME_COOKIE)?.value),

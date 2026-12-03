@@ -1,5 +1,17 @@
 # GaDu · Diário de bordo entre IAs
 
+## 03/12/2026 · Claude Code · Dieta
+
+Feature completa aprovada pelo Eduardo, em [docs/FEATURE-DIETA.md](FEATURE-DIETA.md). Migração `20261202120001_dieta.sql`: 9 tabelas `dieta_*`, bucket privado `dieta-fotos` e o tipo `vision` no orçamento de IA (corpo de `server_reserve_ai_budget` igual ao de `20261130150001`, mais `vision`).
+
+**Atenção:**
+- `85_s05` agora conta 77 políticas restritivas (38 tabelas) e 79 depois do rollback.
+- A foto do prato precisa da migração antes do código: sem o tipo `vision`, a reserva é recusada (a rota responde 503).
+- `img-src` da CSP inclui o host do Supabase (links assinados das fotos).
+- Só fontes públicas foram usadas como referência. Não copiar código, textos ou marca de outro app.
+- Nome provisório "Dieta"; o Eduardo pode trocar por "Corpo" (ver o doc).
+- Pendente: validar no aparelho (foto do prato com a IA real, push da dose, PDF).
+
 ## 02/12/2026 · Claude Code · Onda 2 publicada (6 frentes)
 
 Publicados #149 (metas), #150 (3D veredito), #151 (regras do Financeiro), #152 (Minha lista), #153 (busca por significado) e #154 (voz fluida). Produção conferida sem login: rotas novas respondem 401. As três migrações foram aplicadas antes do merge e conferidas por SQL: `invest_lista` (RLS, 5 políticas), `fin_regras` (RLS, 6 políticas), `busca_significado` (funções do agendador só `service_role`; `busca_significado` para `authenticated`, security invoker). O corpo de `server_reserve_ai_budget` foi comparado por md5 antes de trocar (tipos: chat, summary, import, transcribe, speech, embed).

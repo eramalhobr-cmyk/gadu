@@ -10,6 +10,7 @@ import { ListaComprasPage } from "./ListaComprasPage";
 import { LembretesPage } from "./LembretesPage";
 import { ComprasPage } from "./ComprasPage";
 import { FilhosPage } from "./FilhosPage";
+import { DietaPage } from "./DietaPage";
 import { actionQuestion, describe, splitNavegacao } from "@/lib/chat-actions";
 import { GIVE_UP_LINE, parseAnswer, resultLine, RETRY_LINE } from "@/lib/voice-confirm";
 import { SourcesDetail, type SourcesData } from "./SourcesDetail";
@@ -132,6 +133,7 @@ export function GaduApp(props: {
   naturalVoiceEnabled?: boolean;
   /** AGENDA_FILHOS_ENABLED=0: esconde a Agenda de filhos. */
   agendaFilhosEnabled: boolean;
+  dietaEnabled?: boolean;
   /** MODELING_3D_ENABLED=1: mostra a entrada "3D" (Beta) em Mais. Desligado por padrão. */
   modeling3dEnabled?: boolean;
   seenTips: string[];
@@ -1013,7 +1015,7 @@ export function GaduApp(props: {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
-  const PALETA_VIEWS: ViewId[] = ["hoje", "conversa", "tarefas", "lembretes", "agenda", "financeiro", "metas", "lista_compras", "compras", "filhos", "investimentos", "projetos", "memoria", "agentes", "studio3d", "ajustes", "perfil", "integracoes", "modulos"];
+  const PALETA_VIEWS: ViewId[] = ["hoje", "conversa", "tarefas", "lembretes", "agenda", "financeiro", "metas", "lista_compras", "compras", "filhos", "dieta", "investimentos", "projetos", "memoria", "agentes", "studio3d", "ajustes", "perfil", "integracoes", "modulos"];
   const runPaleta = (it: PaletaItem) => {
     setPaleta(false);
     if (it.kind === "tela") { if (it.view === "studio3d") window.location.href = "/app/3d"; else setTab(it.view); return; }
@@ -1133,7 +1135,7 @@ export function GaduApp(props: {
 
   /** Tela que acende no menu: Perfil e Integrações são a mesma tela de Configurações. */
   const current = view ? canonicalView(view) : null;
-  const hidden = (v: ViewId) => (v === "financeiro" && !props.financeEnabled) || (v === "metas" && !props.goalsEnabled) || (v === "lista_compras" && !props.listaComprasEnabled) || (v === "compras" && !props.comprasEnabled) || (v === "filhos" && !props.agendaFilhosEnabled);
+  const hidden = (v: ViewId) => (v === "financeiro" && !props.financeEnabled) || (v === "metas" && !props.goalsEnabled) || (v === "lista_compras" && !props.listaComprasEnabled) || (v === "compras" && !props.comprasEnabled) || (v === "filhos" && !props.agendaFilhosEnabled) || (v === "dieta" && !props.dietaEnabled);
   navHiddenRef.current = (v: ViewId) => hidden(v) || (v === "studio3d" && !props.modeling3dEnabled) || (v === "admin" && !props.admin);
   setTabRef.current = setTab;
   /** Menu lateral do computador: os mesmos nomes do celular, agrupados por áreas como a tela Mais (UX-7). Sem planejados. */
@@ -1305,7 +1307,7 @@ export function GaduApp(props: {
         <LinksProvider value={linksValue}>
         {view === "hoje" && (
           <TodayPage review={review} onReviewDone={() => setReview(false)} onDock={dockTalk} onWrite={() => openAssist(true)} name={name} pendingMemories={pending} busy={busy} onStartDay={startDay} onTalk={talk}
-            onOpenMemory={() => setTab("memoria")} onOpenTasks={() => setTab("tarefas")} onOpen={setTab} goalsEnabled={props.goalsEnabled} financeEnabled={props.financeEnabled}
+            onOpenMemory={() => setTab("memoria")} onOpenTasks={() => setTab("tarefas")} onOpen={setTab} goalsEnabled={props.goalsEnabled} financeEnabled={props.financeEnabled} dietaEnabled={props.dietaEnabled}
             modulePanels={([
               { view: "agenda", label: "Agenda", icon: "calendar", detail: "Compromissos da semana" },
               { view: "tarefas", label: "Tarefas", icon: "check", detail: "O que está pendente" },
@@ -1320,12 +1322,13 @@ export function GaduApp(props: {
         {view === "investimentos" && <InvestimentosPage busy={busy} onAsk={(q) => { speaker?.unlock(); openAssist(true); void send(q); }} />}
         {view === "agenda" && <AgendaView onBack={() => setTab("hoje")} />}
         {view === "modulos" && <ModulesHub onOpen={setTab} onHistory={() => setDrawer(true)} pending={pending} admin={props.admin} name={name} email={props.email}
-          hide={[...(props.financeEnabled ? [] : ["financeiro" as const]), ...(props.goalsEnabled ? [] : ["metas" as const]), ...(props.listaComprasEnabled ? [] : ["lista_compras" as const]), ...(props.comprasEnabled ? [] : ["compras" as const]), ...(props.agendaFilhosEnabled ? [] : ["filhos" as const])]} show3d={Boolean(props.modeling3dEnabled)} />}
+          hide={[...(props.financeEnabled ? [] : ["financeiro" as const]), ...(props.goalsEnabled ? [] : ["metas" as const]), ...(props.listaComprasEnabled ? [] : ["lista_compras" as const]), ...(props.comprasEnabled ? [] : ["compras" as const]), ...(props.agendaFilhosEnabled ? [] : ["filhos" as const]), ...(props.dietaEnabled ? [] : ["dieta" as const])]} show3d={Boolean(props.modeling3dEnabled)} />}
         {view === "agentes" && <AgentsPage onTalk={(a) => talkAbout({ kind: "agent", ...a })} />}
         {view === "lembretes" && <LembretesPage />}
         {view === "lista_compras" && props.listaComprasEnabled && <ListaComprasPage />}
         {view === "compras" && props.comprasEnabled && <ComprasPage />}
         {view === "filhos" && props.agendaFilhosEnabled && <FilhosPage />}
+        {view === "dieta" && props.dietaEnabled && <DietaPage />}
         {view === "financeiro" && props.financeEnabled && <FinanceiroPage />}
         {view === "metas" && props.goalsEnabled && <MetasPage onAsk={(q) => { if (q.endsWith(" ")) { setDraft(q); openAssist(true); } else { speaker?.unlock(); openAssist(true); void send(q); } }} onOpenTasks={() => setTab("tarefas")} />}
         {view && isOverview(view) && <ModulePage id={moduleOf(view).id} onOpen={setTab} />}

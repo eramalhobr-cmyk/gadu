@@ -96,6 +96,16 @@ begin
     insert into public.goal_events (user_id, goal_id, event_id, titulo, inicio, fim) select u, g.id, 'evsintetico1', 'Bloco sintético', now() + interval '1 day', now() + interval '1 day 1 hour' from public.goals g where g.user_id = u;
     -- Telemetria de erros (sintético, sem texto de mensagem)
     insert into public.error_events (user_id, origem, rota, nome, impressao) values (u, 'cliente', '/app', 'Erro sintético', md5(u::text) || md5('x'));
+    -- Dieta (sintético, sem dado real)
+    insert into public.dieta_perfil (user_id, remedio) values (u, 'tirzepatida');
+    insert into public.dieta_doses (user_id, dose_mg, local) values (u, 2.5, 'abdomen_esq');
+    insert into public.dieta_estoque (user_id, doses) values (u, 4);
+    insert into public.dieta_medidas (user_id, peso_kg) values (u, 80);
+    insert into public.dieta_fotos (user_id, caminho) values (u, u || '/' || md5(u::text)::uuid || '.jpg');
+    insert into public.dieta_refeicoes (user_id, refeicao, descricao) values (u, 'almoco', 'refeição sintética');
+    insert into public.dieta_agua (user_id, ml) values (u, 250);
+    insert into public.dieta_sintomas (user_id, sintoma) values (u, 'nausea');
+    insert into public.dieta_atividades (user_id, tipo, minutos) values (u, 'caminhada', 30);
     -- 3D Studio (sintético)
     insert into public.pecas_3d (user_id, titulo, pedido) values (u, 'peça sintética', 'cubo de 10 mm');
     insert into public.pecas_3d_versoes (user_id, peca_id, modo, scad) select u, id, 'novo', 'cube(10);' from public.pecas_3d where user_id = u;
@@ -142,6 +152,15 @@ insert into iso_cases values
   ('filhos_agenda_ajustes', 'user_id', 'comigo = false',     'insert into public.filhos_agenda_ajustes (user_id, tipo, data, comigo) values (%L, ''troca'', date ''2026-12-19'', true)'),
   ('pecas_3d',           'user_id',    'titulo = ''x''',      'insert into public.pecas_3d (user_id, titulo, pedido) values (%L, ''x'', ''x'')'),
   ('pecas_3d_versoes',   'user_id',    'scad = ''cube(1);''', 'insert into public.pecas_3d_versoes (user_id, peca_id, modo, scad) values (%1$L, (select id from public.pecas_3d where user_id = %1$L limit 1), ''novo'', ''cube(1);'')'),
+  ('dieta_perfil',       'user_id',    'dose_mg = 5',         'insert into public.dieta_perfil (user_id, remedio) values (%L, ''outro'')'),
+  ('dieta_doses',        'user_id',    'dose_mg = 5',         'insert into public.dieta_doses (user_id, dose_mg) values (%L, 5)'),
+  ('dieta_estoque',      'user_id',    'doses = 2',           'insert into public.dieta_estoque (user_id, doses) values (%L, 2)'),
+  ('dieta_medidas',      'user_id',    'peso_kg = 70',        'insert into public.dieta_medidas (user_id, peso_kg) values (%L, 70)'),
+  ('dieta_fotos',        'user_id',    'angulo = ''lado''',   'insert into public.dieta_fotos (user_id, caminho) values (%1$L, %1$L || ''/00000000-0000-4000-8000-000000000001.jpg'')'),
+  ('dieta_refeicoes',    'user_id',    'descricao = ''x''',   'insert into public.dieta_refeicoes (user_id, refeicao, descricao) values (%L, ''jantar'', ''x'')'),
+  ('dieta_agua',         'user_id',    'ml = 100',            'insert into public.dieta_agua (user_id, ml) values (%L, 100)'),
+  ('dieta_sintomas',     'user_id',    'intensidade = 3',     'insert into public.dieta_sintomas (user_id, sintoma) values (%L, ''azia'')'),
+  ('dieta_atividades',   'user_id',    'minutos = 5',         'insert into public.dieta_atividades (user_id, tipo, minutos) values (%L, ''corrida'', 5)'),
   ('goal_tasks',         'user_id',    'created_at = now()',  'insert into public.goal_tasks (user_id, goal_id, task_id) values (%1$L, (select id from public.goals where user_id = %1$L limit 1), (select id from public.tasks where user_id = %1$L limit 1))'),
   ('goal_projects',      'user_id',    'created_at = now()',  'insert into public.goal_projects (user_id, goal_id, project_id) values (%1$L, (select id from public.goals where user_id = %1$L limit 1), (select id from public.projects where user_id = %1$L limit 1))'),
   ('goal_events',        'user_id',    'titulo = ''x''',      'insert into public.goal_events (user_id, goal_id, event_id, titulo, inicio, fim) values (%1$L, (select id from public.goals where user_id = %1$L limit 1), ''evoutro01'', ''x'', now(), now() + interval ''1 hour'')');

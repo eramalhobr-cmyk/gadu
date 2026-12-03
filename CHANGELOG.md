@@ -1,5 +1,8 @@
 # GaDu · Changelog
 
+## 03/12/2026 · Dieta (Claude Code)
+- **Dieta para quem usa remédio GLP-1:** doses com rodízio de locais e próxima dose, curva estimada do remédio, estoque e custo, refeições por texto, favoritos e foto do prato (estimativa pela IA; a foto não é guardada), metas de proteína, água e fibra, peso e medidas com IMC e meta em Metas, fotos de antes e depois em pasta privada, sintomas com alerta, atividade manual, sequências e conquistas, lembrete de dose por push e relatório em PDF para o médico. Tudo por voz (`dieta_*`), com confirmação. Cartão na tela Hoje. Migração `20261202120001_dieta.sql` (9 tabelas, bucket privado `dieta-fotos`, tipo `vision` no orçamento); `DIETA_ENABLED` e `DIETA_FOTO_IA_ENABLED`. Nome provisório "Dieta" (alternativa: "Corpo"). [Detalhes](docs/FEATURE-DIETA.md).
+
 ## 02/12/2026 · Onda 2 · 6 frentes em paralelo (Claude Code)
 - **Conversa por voz mais fluida (#154):** a voz natural começa na 1ª frase (até 2 trechos sintetizados à frente), etapas Ouvindo, Entendendo, Pensando, Falando e Sua vez. Na confirmação, "Ouça a pergunta…" enquanto o microfone está fechado e "Pode falar: sim ou não" quando abre; bipe opcional. Contagem de envio de 3 s para 1,2 s.
 - **Minha lista de investimentos (#152):** buscar por código ou nome, incluir e tirar com Desfazer, ou "acompanha a Nvidia" / "tira a Renner da lista". Até 30 papéis por pessoa. Migração `20261130130001_invest_lista.sql` aplicada; `INVESTIMENTOS_LISTA_ENABLED`.
