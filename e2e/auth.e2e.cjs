@@ -112,7 +112,7 @@ describe("app com login", () => {
     } }));
     await mercado.getByRole("button", { name: "Abrir Investimentos" }).click();
     await p.getByRole("tab", { name: "Acompanhados" }).waitFor();
-    await p.getByText("Não é recomendação de investimento.", { exact: false }).first().waitFor();
+    await p.getByText("Não é recomendação de investimento", { exact: false }).first().waitFor();
     await p.context().close();
   });
 
