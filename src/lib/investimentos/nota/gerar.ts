@@ -7,7 +7,7 @@ import { spNow } from "../../briefing.ts";
 import { carregarSugestoesAcoes } from "../sugestoes-carga.ts";
 import { carregarSugestoesFundos } from "../fundos/carga.ts";
 import type { Sugestao } from "../sugestoes.ts";
-import { dadosDaNota, debater, type Completar, type Uso } from "./debate.ts";
+import { dadosDaNota, debater, notaLigada, type Completar, type Uso } from "./debate.ts";
 
 /** Reserva por nota: 5 chamadas curtas no modelo barato custam bem menos; a sobra volta na liquidação. */
 export const RESERVA_NOTA_USD = 0.03;
@@ -31,7 +31,7 @@ export type OpcoesNotas = {
   /** Testes: troca a leitura das sugestões da pessoa. */
   sugestoes?: (userId: string) => Promise<Sugestao[]>;
 };
-export type ResultadoNotas = { dia: string; fimDeSemana?: true; pessoas: number; escritas: number; semDados: number; semOrcamento: number; falhas: number; custo: number };
+export type ResultadoNotas = { dia: string; fimDeSemana?: true; pessoas: number; desligadas: number; escritas: number; semDados: number; semOrcamento: number; falhas: number; custo: number };
 
 const ausente = (e: { code?: string; message?: string } | null) => Boolean(e && (e.code === "PGRST205" || e.code === "42P01" || /invest_notas/.test(e.message ?? "")));
 
@@ -63,7 +63,7 @@ export async function sugestoesDaPessoa(db: SessionDb, userId: string, o: Pick<O
 export async function gerarNotas(db: SessionDb, o: OpcoesNotas): Promise<ResultadoNotas> {
   const agora = o.agora ?? Date.now();
   const { day } = spNow(agora);
-  const r: ResultadoNotas = { dia: day, pessoas: 0, escritas: 0, semDados: 0, semOrcamento: 0, falhas: 0, custo: 0 };
+  const r: ResultadoNotas = { dia: day, pessoas: 0, desligadas: 0, escritas: 0, semDados: 0, semOrcamento: 0, falhas: 0, custo: 0 };
   if (!diaUtil(agora)) return { ...r, fimDeSemana: true };
   const { data: feitas, error } = await db.from("invest_notas").select("user_id").eq("dia", day).limit(5000);
   if (ausente(error)) throw new Error("notas indisponíveis");
@@ -74,6 +74,9 @@ export async function gerarNotas(db: SessionDb, o: OpcoesNotas): Promise<Resulta
   for (const userId of candidatos) {
     if (o.prazo && Date.now() > o.prazo) break;
     r.pessoas++;
+    // Desligada em Ajustes: nenhuma leitura de cotação e nenhum custo. Perfil ilegível também não gera nota (sem gasto às cegas).
+    const { data: perfil, error: ePerfil } = await db.from("profiles").select("settings").eq("id", userId).maybeSingle();
+    if (ePerfil || !notaLigada((perfil as { settings?: unknown } | null)?.settings)) { r.desligadas++; continue; }
     const itens = await (o.sugestoes ? o.sugestoes(userId) : sugestoesDaPessoa(db, userId, o)).catch(() => []);
     // Sem nada atual para comentar: nenhuma reserva e nenhuma chamada à IA (custo zero).
     if (!dadosDaNota(itens, agora)) { r.semDados++; continue; }
@@ -93,8 +96,11 @@ export async function gerarNotas(db: SessionDb, o: OpcoesNotas): Promise<Resulta
   return r;
 }
 
-/** Nota mais recente da pessoa (até 3 dias), pelo cliente da SESSÃO e filtrada por user_id. undefined = tabela ausente. */
+/** Nota mais recente da pessoa (até 3 dias), pelo cliente da SESSÃO e filtrada por user_id. undefined = tabela ausente.
+ *  Com a nota desligada em Ajustes, devolve null (nada aparece na tela nem na conversa). */
 export async function carregarNota(db: SessionDb, userId: string, agora = Date.now()): Promise<{ dia: string; texto: string; analistas: { id: string; nome: string; texto: string }[]; criada: string } | null | undefined> {
+  const { data: perfil } = await db.from("profiles").select("settings").eq("id", userId).maybeSingle();
+  if (!notaLigada((perfil as { settings?: unknown } | null)?.settings)) return null;
   const desde = spNow(agora - 3 * 86_400_000).day;
   const { data, error } = await db.from("invest_notas").select("dia, texto, analistas, created_at").eq("user_id", userId).gte("dia", desde).order("dia", { ascending: false }).limit(1);
   if (ausente(error)) return undefined;

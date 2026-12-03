@@ -123,6 +123,12 @@ export async function debater(itens: readonly Sugestao[], agora: number, complet
   return { nota: { texto, analistas: falas, itens: dados.usados, uso }, uso };
 }
 
+/** Liga/desliga por pessoa em Ajustes (profiles.settings.investNota.enabled). LIGADA por padrão; só `false` desliga. */
+export function notaLigada(settings: unknown): boolean {
+  const n = (settings as { investNota?: { enabled?: unknown } } | null)?.investNota;
+  return n?.enabled !== false;
+}
+
 /** Bloco do contexto da conversa: a nota de hoje já escrita, para o briefing citar em uma frase. */
 export function blocoNota(nota: { texto: string; dia: string } | null): string {
   if (!nota) return "";

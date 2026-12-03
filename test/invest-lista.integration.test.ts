@@ -505,3 +505,14 @@ test("agendador da nota: só com o CRON_SECRET; desligado não gasta", async () 
   assert.deepEqual(await r.json(), { ok: true, desligado: true });
   delete process.env.CRON_SECRET;
 });
+
+test("nota desligada em Ajustes: a rota devolve vazio e a conversa não leva a nota", async () => {
+  const hoje = spNow().day;
+  generic.invest_notas = [NOTA(A, hoje, "Nota sintética de A.")];
+  generic.profiles = [...(generic.profiles ?? []).filter((p) => p.id !== A), { id: A, display_name: "Ana Teste", settings: { investNota: { enabled: false } } }];
+  const j = await (await notaR.GET(req("/api/investimentos/nota"))).json();
+  assert.equal(j.nota, null);
+  providerCalls = [];
+  await chat("Começar o dia");
+  assert.ok(!ctx().includes("Nota de investimentos"));
+});

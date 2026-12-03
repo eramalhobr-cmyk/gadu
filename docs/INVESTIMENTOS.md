@@ -124,7 +124,7 @@ Aprovada pelo Eduardo com custo (versão com debate). Método inspirado no Tradi
 
 **Segurança**: os prompts proíbem inventar preço, notícia ou previsão e mandar comprar ou vender "agora"; nomes e motivos entram limpos (sem quebras, colchetes ou crases) e marcados como dados, não instruções. A nota é só texto: não cria ação no app. A tabela `invest_notas` é só leitura para a pessoa (RLS); quem escreve é o agendador.
 
-**Custo**: cada nota reserva US$ 0,03 no orçamento de IA e liquida pelo custo real (5 chamadas curtas no modelo barato, tipo `summary`). Sem orçamento, não há nota. Desligar: `INVESTIMENTOS_NOTA_ENABLED=0` (para o custo na hora).
+**Custo**: cada nota reserva US$ 0,03 no orçamento de IA e liquida pelo custo real (5 chamadas curtas no modelo barato, tipo `summary`). Sem orçamento, não há nota. Liga/desliga por pessoa em Ajustes › Notificações e briefing › "Nota diária de investimentos (IA)" (ligada por padrão; desligada, o agendador nem lê cotações e não gasta). Para todos: `INVESTIMENTOS_NOTA_ENABLED=0`.
 
 **Onde aparece**: topo das Sugestões de hoje em Investimentos ("Nota do dia" e "Como cada analista viu") e no "Começar o dia" da conversa, em uma frase.
 

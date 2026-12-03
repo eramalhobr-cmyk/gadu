@@ -445,6 +445,7 @@ function NotificationsCard() {
   const [sub, setSub] = useState<PushSubscription | null>(null);
   const [briefing, setBriefing] = useState({ enabled: true, time: "07:00" });
   const [evening, setEvening] = useState({ enabled: false, time: "21:00" });
+  const [investNota, setInvestNota] = useState(true);
   const [msg, setMsg] = useState("");
   const [working, setWorking] = useState(false);
   const db = supabaseBrowser();
@@ -467,6 +468,7 @@ function NotificationsCard() {
       if (b) setBriefing({ enabled: b.enabled !== false, time: typeof b.time === "string" && /^\d{2}:\d{2}$/.test(b.time) ? b.time : "07:00" });
       const ev = (data?.settings as { evening?: { enabled?: unknown; time?: unknown } } | null)?.evening;
       if (ev) setEvening({ enabled: ev.enabled === true, time: typeof ev.time === "string" && /^\d{2}:\d{2}$/.test(ev.time) ? ev.time : "21:00" });
+      setInvestNota((data?.settings as { investNota?: { enabled?: unknown } } | null)?.investNota?.enabled !== false);
     })();
   }, [db]);
 
@@ -488,6 +490,16 @@ function NotificationsCard() {
     const settings = { ...((data?.settings as object) ?? {}), evening: next };
     const { error } = await db.from("profiles").update({ settings }).eq("id", auth.user.id);
     setMsg(error ? MSG.save : next.enabled ? `Revisão todo dia às ${next.time}.` : "Revisão da noite desligada.");
+  }
+
+  async function saveInvestNota(enabled: boolean) {
+    setInvestNota(enabled);
+    const { data: auth } = await db.auth.getUser();
+    if (!auth.user) return;
+    const { data } = await db.from("profiles").select("settings").eq("id", auth.user.id).maybeSingle();
+    const settings = { ...((data?.settings as object) ?? {}), investNota: { enabled } };
+    const { error } = await db.from("profiles").update({ settings }).eq("id", auth.user.id);
+    setMsg(error ? MSG.save : enabled ? "Nota diária de investimentos ligada." : "Nota diária de investimentos desligada. Sem custo de IA para ela.");
   }
 
   async function enable() {
@@ -568,6 +580,8 @@ function NotificationsCard() {
           <input className="field field-time" type="time" value={evening.time} onChange={(e) => /^\d{2}:\d{2}$/.test(e.target.value) && saveEvening({ ...evening, time: e.target.value })} />
         </label>
       )}
+      <label className="switch"><span>Nota diária de investimentos (IA)</span><input type="checkbox" role="switch" className="sr" checked={investNota} onChange={(e) => saveInvestNota(e.target.checked)} /><i className="tgl" aria-hidden="true" /></label>
+      <p className="muted m0 fs-sm">Nos dias úteis, quatro analistas de IA comentam as suas ações e fundos e um gestor resume. Entra no briefing e em Investimentos. Tem custo de IA (pequeno); desligue quando quiser.</p>
       {msg && <span className="muted" role="status">{msg}</span>}
     </section>
   );

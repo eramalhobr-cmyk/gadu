@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Sugestao } from "../sugestoes.ts";
-import { ANALISTAS, blocoNota, dadosDaNota, debater, limparDado, limparNota, MAX_ITENS, promptAnalista, promptGestor, type Chamada } from "./debate.ts";
+import { ANALISTAS, blocoNota, notaLigada, dadosDaNota, debater, limparDado, limparNota, MAX_ITENS, promptAnalista, promptGestor, type Chamada } from "./debate.ts";
 import { diaUtil, gerarNotas, RESERVA_NOTA_USD } from "./gerar.ts";
 
 // Quinta-feira, 03/12/2026, 07:00 em Brasília.
@@ -91,7 +91,10 @@ function fakeDb(tabelas: Record<string, Row[] | "ausente">) {
       const q = {
         select: () => q, limit: () => q, order: () => q, gte: () => q,
         eq: (c: string, v: unknown) => { filtros.push([c, v]); return q; },
-        maybeSingle: async () => ({ data: null, error: null }),
+        maybeSingle: async () => {
+          const t = tabelas[table];
+          return { data: t === "ausente" ? null : (t ?? []).find((r) => filtros.every(([c, v]) => r[c] === v)) ?? null, error: null };
+        },
         insert: async (row: Row) => {
           const t = tabelas[table];
           if (t === "ausente") return { error: { code: "PGRST205" } };
@@ -159,4 +162,22 @@ test("gerar: IA fora do ar libera a reserva e não grava", async () => {
   assert.equal(r.falhas, 1);
   assert.equal(inserts.length, 0);
   assert.ok(orc.log.includes("liberar a r-a"));
+});
+
+test("liga/desliga: desligada em Ajustes não lê cotação, não reserva e não grava; padrão é ligada", async () => {
+  assert.equal(notaLigada(null), true);
+  assert.equal(notaLigada({ investNota: { enabled: true } }), true);
+  assert.equal(notaLigada({ investNota: { enabled: false } }), false);
+  assert.equal(notaLigada({ investNota: { enabled: "false" } }), true, "só o booleano false desliga");
+  const { db, inserts } = fakeDb({
+    invest_lista: [{ user_id: "a" }, { user_id: "b" }], invest_notas: [],
+    profiles: [{ id: "a", settings: { investNota: { enabled: false } } }, { id: "b", settings: {} }],
+  });
+  const orc = orcamento();
+  const lidas: string[] = [];
+  const r = await gerarNotas(db, { agora: AGORA, completar, orcamento: orc.o, sugestoes: async (u) => { lidas.push(u); return [S("VALE3", "compra")]; } });
+  assert.equal(r.desligadas, 1);
+  assert.deepEqual(lidas, ["b"]);
+  assert.deepEqual(inserts.map((i) => i.row.user_id), ["b"]);
+  assert.ok(!orc.log.some((l) => l.includes(" a ")));
 });
