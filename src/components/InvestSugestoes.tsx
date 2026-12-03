@@ -68,8 +68,7 @@ export function NotaDoDia() {
   );
 }
 
-export function SugestoesPainel({ versao, onAsk, busy }: { versao: number; onAsk: (m: string) => void; busy: boolean }) {
-  const [s, recarregar] = useSugestoes(versao);
+export function SugestoesPainel({ estado: s, onAsk, busy }: { estado: Estado; onAsk: (m: string) => void; busy: boolean }) {
   if (s.estado === "oculto") return null;
   return (
     <section className="hud-frame card inv-sug" aria-labelledby="inv-sug-titulo">
@@ -82,9 +81,8 @@ export function SugestoesPainel({ versao, onAsk, busy }: { versao: number; onAsk
       </div>
       <NotaDoDia />
       {s.estado === "carregando" && <p role="status" className="muted">Calculando as sugestões…</p>}
-      {s.estado === "erro" && <div className="notice" role="alert">Não consegui calcular as sugestões. <button className="link-btn" onClick={recarregar}>Tentar de novo</button></div>}
       {s.estado === "ok" && (s.dados.itens.length === 0
-        ? <p className="muted" role="status">Sem dados de preço agora. Tente mais tarde.</p>
+        ? (s.dados.indisponiveis.length ? null : <p className="muted" role="status">Nenhuma sugestão disponível agora.</p>)
         : <>
           <p className="inv-sug-resumo"><b>{linhaResumo(resumir(s.dados.itens))}</b></p>
           <ul className="inv-sug-lista">

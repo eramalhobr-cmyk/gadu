@@ -1,5 +1,11 @@
 # GaDu · Diário de bordo entre IAs
 
+## 03/12/2026 · 11:32 · Codex · UX-8: aviso único em Investimentos
+- Revisei o diff do #165 e confirmei os dois workflows verdes do commit `4735bf2`. Rodei a suíte de boleto/Pix e assinaturas: 12 testes passaram. Boleto real e compartilhamento no aparelho seguem pendentes.
+- Sugestões, sinais e variação por pregões dividem um aviso de indisponibilidade com uma nova tentativa sem sair da aba. Dados parciais continuam visíveis. Lista pessoal, fundos e fontes desligadas mantêm estados próprios. Sem mudar cálculo, rotas, banco ou custos.
+- Teste com login em `e2e/auth.e2e.cjs`: três respostas HTTP 503, um único aviso, recuperação após o clique e aba preservada. Validação com backend local descartável fica no CI; validar também no Android.
+- Próximos: avatar flutuante no desktop e teste dos atalhos/Compartilhar no Android. Leitura por IA continua aguardando aprovação de custo.
+
 ## 03/12/2026 · 11:20 · Claude Code · Mandar para o GaDu, atalhos e assinaturas
 O Eduardo escolheu 3 de 6 ideias novas (itens 2, 5 e 6) e pediu "fazer, testar e publicar". Branch `feat/compartilhar-atalhos-assinaturas`. Sem migração, sem custo novo.
 - **Atalhos:** `shortcuts` no manifesto. `?start=falar` abre a escuta (`GaduApp`, `autoStart`), `?acao=gasto` foca o valor em Dia a dia, `?acao=dose` abre a aba Remédio. O `acao` passa pelo `load.ts` como prop (o histórico de abas reescreve a URL antes de a tela montar).

@@ -9,7 +9,7 @@ import { GRUPOS, type GrupoId } from "@/lib/investimentos/universo";
 import { INVEST_LISTA_ATUALIZADA, LISTA_MAX, type ItemLista } from "@/lib/investimentos/lista";
 import { LISTA_API } from "@/lib/investimentos/lista-cliente";
 import { InvestListaPainel } from "./InvestListaPainel";
-import { SugestoesPainel } from "./InvestSugestoes";
+import { SugestoesPainel, useSugestoes } from "./InvestSugestoes";
 import { InvestFundosPainel, useMeusFundos } from "./InvestFundosPainel";
 
 const reais = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
@@ -29,7 +29,7 @@ const SINAL: Record<SinalId, { texto: string; icone: string }> = {
   sem_dados: { texto: "Sem sinal", icone: "–" },
 };
 
-type EstadoSinais = { estado: "carregando" } | { estado: "erro"; mensagem: string } | { estado: "ok"; dados: RespostaSinais };
+type EstadoSinais = { estado: "carregando" } | { estado: "erro" } | { estado: "desligado" } | { estado: "ok"; dados: RespostaSinais };
 type Aba = GrupoId | "lista" | "fundos";
 /** Minha lista: "oculta" quando o interruptor está desligado ou a tabela ainda não existe (a aba some). */
 type EstadoLista = { estado: "carregando" } | { estado: "oculta" } | { estado: "erro" } | { estado: "ok"; itens: ItemLista[]; max: number };
@@ -72,6 +72,8 @@ export function InvestimentosPage({ onAsk, busy }: { onAsk: (mensagem: string) =
   const abas: { id: Aba; nome: string }[] = comFundos ? [...abasAcoes.slice(0, listaCheia ? 1 : 0), { id: "fundos", nome: "Fundos" }, ...abasAcoes.slice(listaCheia ? 1 : 0)] : abasAcoes;
   const padrao: Aba = listaCheia ? "lista" : "acompanhados";
   const grupo: Aba = escolhida && abas.some((a) => a.id === escolhida) ? escolhida : (lista.estado === "carregando" ? "acompanhados" : padrao);
+  const [sugestoes] = useSugestoes(versao);
+  const [cotacoes, recarregarCotacoes] = useCotacoes(grupo === "acompanhados", versao);
   const chaveLista = lista.estado === "ok" ? lista.itens.map((i) => i.ticker).join(",") : "";
 
   useEffect(() => {
@@ -83,17 +85,22 @@ export function InvestimentosPage({ onAsk, busy }: { onAsk: (mensagem: string) =
       const j = await r.json().catch(() => null);
       if (ctrl.signal.aborted) return;
       if (!r.ok || !j || !Array.isArray(j.itens)) {
-        setSinais((s) => ({ ...s, [grupo]: { estado: "erro", mensagem: r.status === 404 ? "Os sinais estão desligados agora." : "Não consegui calcular os sinais." } }));
+        setSinais((s) => ({ ...s, [grupo]: { estado: r.status === 404 ? "desligado" : "erro" } }));
         return;
       }
       setSinais((s) => ({ ...s, [grupo]: { estado: "ok", dados: j } }));
     }).catch(() => {
-      if (!ctrl.signal.aborted) setSinais((s) => ({ ...s, [grupo]: { estado: "erro", mensagem: "Não consegui calcular os sinais." } }));
+      if (!ctrl.signal.aborted) setSinais((s) => ({ ...s, [grupo]: { estado: "erro" } }));
     });
     return () => ctrl.abort();
   }, [grupo, versao, grupo === "lista" ? chaveLista : ""]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const atual = sinais[grupo] ?? { estado: "carregando" as const };
+  const falhaSugestoes = sugestoes.estado === "erro" || (sugestoes.estado === "ok" && !sugestoes.dados.itens.length && sugestoes.dados.indisponiveis.length > 0);
+  const falhaSinais = grupo !== "fundos" && (atual.estado === "erro" ||
+    (atual.estado === "ok" && !atual.dados.itens.length && atual.dados.indisponiveis.length > 0));
+  const falhaCotacoes = grupo === "acompanhados" && cotacoes.estado === "erro";
+
 
   return (
     <main className="page" id="conteudo">
@@ -105,7 +112,13 @@ export function InvestimentosPage({ onAsk, busy }: { onAsk: (mensagem: string) =
           </div>
         </header>
         <p className="notice inv-aviso" role="note"><b>Atenção:</b> {AVISO}</p>
-        <SugestoesPainel versao={versao} onAsk={onAsk} busy={busy} />
+        {(falhaSugestoes || falhaSinais || falhaCotacoes) && (
+          <div className="notice" role="alert">
+            Alguns dados de mercado estão indisponíveis.{" "}
+            <button className="link-btn" onClick={() => setVersao((v) => v + 1)}>Tentar de novo</button>
+          </div>
+        )}
+        <SugestoesPainel estado={sugestoes} onAsk={onAsk} busy={busy} />
 
         <div className="seg" role="tablist" aria-label="Grupos de ações">
           {abas.map((g) => (
@@ -123,9 +136,9 @@ export function InvestimentosPage({ onAsk, busy }: { onAsk: (mensagem: string) =
           {grupo === "lista" && lista.estado === "ok" && <InvestListaPainel itens={lista.itens} max={lista.max} />}
           {grupo === "lista" && lista.estado === "erro" && <div className="notice" role="alert">Não consegui abrir a sua lista. <button className="link-btn" onClick={recarregarLista}>Tentar de novo</button></div>}
           {atual.estado === "carregando" && <p role="status" className="muted">Calculando sinais…</p>}
-          {atual.estado === "erro" && <div className="notice" role="alert">{atual.mensagem} <button className="link-btn" onClick={() => setVersao((v) => v + 1)}>Tentar de novo</button></div>}
+          {atual.estado === "desligado" && <p role="status" className="muted">Os sinais estão desligados agora.</p>}
           {atual.estado === "ok" && (atual.dados.itens.length === 0
-            ? (grupo === "lista" && !chaveLista ? null : <p className="muted" role="status">Nenhum dado disponível agora. Tente mais tarde.</p>)
+            ? (falhaSinais || (grupo === "lista" && !chaveLista) ? null : <p className="muted" role="status">Nenhum dado disponível agora. Tente mais tarde.</p>)
             : <>
               <div className="market-grid">
                 {atual.dados.itens.map((a) => <CartaoSinal key={a.ticker} a={a} busy={busy} onAsk={onAsk} />)}
@@ -136,7 +149,7 @@ export function InvestimentosPage({ onAsk, busy }: { onAsk: (mensagem: string) =
               </p>
             </>)}
           <ComoFunciona />
-          {grupo === "acompanhados" && <CotacoesBrapi busy={busy} onAsk={onAsk} />}
+          {grupo === "acompanhados" && <CotacoesBrapi estado={cotacoes} recarregar={recarregarCotacoes} busy={busy} onAsk={onAsk} />}
         </section>
         )}
       </div>
@@ -227,35 +240,43 @@ function ComoFunciona() {
   );
 }
 
-/** Primeira versão (brapi): variação por pregões dos três papéis acompanhados e a comparação pelo GaDu. */
-function CotacoesBrapi({ onAsk, busy }: { onAsk: (mensagem: string) => void; busy: boolean }) {
-  const [cotacoes, setCotacoes] = useState<(Papel | null)[] | null>(null);
-  const [erro, setErro] = useState("");
-  const [versao, setVersao] = useState(0);
+type EstadoCotacoes = { estado: "carregando" | "erro" | "desligado" } | { estado: "ok"; papeis: (Papel | null)[] };
+
+function useCotacoes(ativo: boolean, versao: number): [EstadoCotacoes, () => void] {
+  const [cotacoes, setCotacoes] = useState<EstadoCotacoes>({ estado: "carregando" });
+  const [rev, setRev] = useState(0);
   useEffect(() => {
+    if (!ativo) return;
     const ctrl = new AbortController();
+    setCotacoes({ estado: "carregando" });
     fetch("/api/investimentos", { signal: ctrl.signal }).then(async (r) => {
       const j = await r.json();
       if (ctrl.signal.aborted) return;
-      if (!r.ok) {
-        setErro(j.error === "fonte_desligada" ? "A fonte de cotações ainda precisa ser conectada." : "Não consegui carregar as cotações.");
+      if (!r.ok || !Array.isArray(j?.cotacoes) || !j.cotacoes.some(Boolean)) {
+        setCotacoes({ estado: j?.error === "fonte_desligada" ? "desligado" : "erro" });
         return;
       }
-      setCotacoes(j.cotacoes);
+      setCotacoes({ estado: "ok", papeis: j.cotacoes });
     }).catch(() => {
-      if (!ctrl.signal.aborted) setErro("Não consegui carregar as cotações.");
+      if (!ctrl.signal.aborted) setCotacoes({ estado: "erro" });
     });
     return () => ctrl.abort();
-  }, [versao]);
+  }, [ativo, rev, versao]);
+  return [cotacoes, () => setRev((v) => v + 1)];
+}
 
+/** Variação por pregões dos três papéis acompanhados e a comparação pelo GaDu. */
+function CotacoesBrapi({ estado, recarregar, onAsk, busy }: { estado: EstadoCotacoes; recarregar: () => void; onAsk: (mensagem: string) => void; busy: boolean }) {
+  const cotacoes = estado.estado === "ok" ? estado.papeis : null;
   return (
     <details className="inv-como">
       <summary>Variação por pregões</summary>
       <div className="row wrap-actions">
-        <button className="btn" onClick={() => { setCotacoes(null); setErro(""); setVersao((v) => v + 1); }}>Atualizar cotações</button>
+        <button className="btn" onClick={recarregar}>Atualizar cotações</button>
         <button className="btn btn-pri" disabled={busy || !cotacoes?.some(Boolean)} onClick={() => onAsk(PEDIDO_PESQUISA)}>Comparar com o GaDu</button>
       </div>
-      {erro ? <p className="notice" role="status">{erro}</p> : cotacoes === null && <p role="status">Carregando cotações…</p>}
+      {estado.estado === "desligado" && <p className="muted" role="status">A fonte de cotações ainda precisa ser conectada.</p>}
+      {estado.estado === "carregando" && <p role="status">Carregando cotações…</p>}
       <div className="market-grid">
         {ACOMPANHADOS.map(({ ticker, nome }) => {
           const papel = cotacoes?.find((p) => p?.ticker === ticker);
@@ -270,7 +291,7 @@ function CotacoesBrapi({ onAsk, busy }: { onAsk: (mensagem: string) => void; bus
                 <dl>{periodos.map((p) => <div key={p.sessoes}><dt>{p.sessoes} pregões</dt><dd>{formatar(p.variacao)}</dd></div>)}</dl>
                 {papel.perdaMaxima63 !== null && <p>Maior queda desde um pico em 63 pregões: {formatar(papel.perdaMaxima63)}</p>}
                 <small className="muted">{papel.baseAjustada ? "Série ajustada" : "Fechamentos sem ajuste verificado"} · brapi · {data.format(new Date(papel.horario))}</small>
-              </> : <p className="muted">{erro || cotacoes ? "Cotação indisponível" : "Aguardando cotação"}</p>}
+              </> : <p className="muted">{estado.estado === "carregando" ? "Aguardando cotação" : "Cotação indisponível"}</p>}
             </article>
           );
         })}

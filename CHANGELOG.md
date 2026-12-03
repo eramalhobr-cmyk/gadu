@@ -1,5 +1,8 @@
 # GaDu · Changelog
 
+## 03/12/2026 · UX-8: aviso único em Investimentos (Codex)
+- Desenvolvido: um aviso e um botão de nova tentativa para falhas de mercado em Sugestões, Sinais e Variação por pregões. As áreas que responderam seguem visíveis. Sem alteração no cálculo ou nos dados. Teste de recuperação com login incluído.
+
 
 ## 03/12/2026 · Mandar para o GaDu, atalhos e assinaturas (Claude Code)
 - **Desenvolvido:** atalhos no ícone do app instalado (Falar, Lançar gasto, Tomei o remédio, Lista de compras). "Compartilhar → GaDu" no Android abre o leitor de boleto e Pix: código de barras e linha digitável (boleto e conta de consumo, com dígitos conferidos), Pix copia e cola e QR (com CRC conferido). A leitura é no aparelho, sem IA, e a imagem não sai dele. O resultado vira conta a pagar (ou paga) no mês do vencimento, ou gasto no Pix. Botão "Ler boleto ou Pix" em Contas (colar ou foto). Painel "Assinaturas" em Contas: total por mês e por ano, aumento de preço e serviços do mesmo tipo, a partir das contas fixas e do dia a dia dos últimos 6 meses. Pergunta por voz "quanto gasto com assinaturas?". Sem migração e sem custo novo.
