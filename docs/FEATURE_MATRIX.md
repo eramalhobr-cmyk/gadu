@@ -66,6 +66,9 @@ Prioridade: **P0** agora · **P1** próximo ciclo · **P2** depois · **P3** lon
 | Insights: conflito de agenda, janela livre, atrasos, e-mail parado, com Aceitar/Ignorar | implementado (Aceitar/Ignorar em 23/11) | — | `src/lib/insights.ts`, `src/lib/percepcoes.ts`, `src/components/PercepcoesCard.tsx` | — |
 | Regra de privacidade (dado sensível não sai nem é gravado) | implementado (detecção por dado em 23/11, Cursor) | — | `src/lib/privacy.ts` | CPF/CNPJ com DV, Luhn, agência e conta, chave Pix, senha com valor, tokens; saúde continua por palavra |
 | Contexto entre módulos com permissões (Finanças, Office) | planejado | P2 | — | módulos ainda não existem |
+| Investimentos · Sugestões de hoje (ações e fundos: comprar/aplicar mais, manter, vender/resgatar; o que mudou desde ontem) | publicado (03/12, #159 e #160) | — | `src/lib/investimentos/sugestoes.ts`, `sugestoes-carga.ts`, `/api/investimentos/sugestoes`, `src/components/InvestSugestoes.tsx` | validar no aparelho |
+| Investimentos · Meus fundos (CVM, até 20 por pessoa, agendador a cada 10 min) | publicado (03/12, #160; migração `invest_fundos` aplicada) | — | `src/lib/investimentos/fundos/*`, `/api/investimentos/fundos*`, `/api/cron/fundos`, `src/components/InvestFundosPainel.tsx` | taxas e come-cotas fora da análise |
+| Investimentos · Nota do dia por IA (4 analistas + gestor, dias úteis, liga/desliga em Ajustes) | publicado (03/12, #161; migração `invest_notas` aplicada) | — | `src/lib/investimentos/nota/*`, `/api/cron/invest-nota`, `/api/investimentos/nota`, `NotaDoDia` em `InvestSugestoes.tsx`, Ajustes (`SettingsPage.tsx`) | 1ª nota em 04/12; conferir custo |
 
 ## 4. Financeiro
 | Funcionalidade | Status | Prioridade | Código | Dependências / próximos passos |
@@ -205,7 +208,8 @@ Tudo o que dá para fazer tocando no app precisa dar para fazer pela conversa, f
 | Investimentos | ver sinais de uma ação ou de um grupo | sim (só leitura) | bloco de sinais calculados na conversa (PR #143) | — |
 | Investimentos | acompanhar e tirar fundo (CVM) | sim | `invest_fundo_adicionar`, `invest_fundo_remover`, cartão e Desfazer; nome e classe sempre do cadastro da CVM | — |
 | Investimentos | incluir e tirar papel da Minha lista | sim | `invest_lista_adicionar`, `invest_lista_remover` (PR #152), cartão e Desfazer; em qualquer tela, inclusive Financeiro | — |
-| Investimentos | sugestões de hoje (comprar, manter ou vender; o que mudou) | sim (só leitura) | bloco de sugestões na conversa (`sugestoes.ts`) | — |
+| Investimentos | sugestões de hoje (comprar, manter ou vender; o que mudou) | sim (só leitura) | bloco de sugestões na conversa (`sugestoes.ts`), com ações e fundos | — |
+| Investimentos | ouvir a nota do dia | sim (só leitura) | bloco da nota no "Começar o dia" e nas perguntas de sugestões (`nota/debate.ts`) | ligar/desligar a nota por voz: falta (hoje só em Ajustes) |
 | Dieta | registrar dose, refeição, água, peso e medidas, sintoma, atividade, compra do remédio | sim | `dieta_dose`, `dieta_refeicao`, `dieta_agua`, `dieta_medida`, `dieta_sintoma`, `dieta_atividade`, `dieta_estoque`; cartão e Desfazer | foto do prato e foto do corpo só pela tela |
 | Dieta | mudar o tratamento (dose, dia, lembrete, metas) e ligar a Dieta | sim | `dieta_perfil` (Desfazer volta o anterior) | — |
 | Dieta | apagar registro | sim | `dieta_apagar` (o mais recente do tipo; Desfazer grava de novo) | apagar um registro antigo específico só pela tela |

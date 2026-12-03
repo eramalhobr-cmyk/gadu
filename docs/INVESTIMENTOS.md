@@ -100,7 +100,7 @@ Pedido do Eduardo: sugestão diária de comprar, vender ou manter. Só sugestão
 
 **Custo**: nenhum novo. A nota diária escrita pela IA (debate de analistas no método do TradingAgents) fica para depois do ok de custo do Eduardo.
 
-## Fase "Meus fundos" (Claude Code, 03/12/2026)
+## Fase "Meus fundos" (Claude Code, 03/12/2026 · publicado #160)
 
 Fundos de investimento, inclusive os do Itaú, com sugestão diária de aplicar mais, manter ou resgatar. Só sugestão, como nas ações.
 
@@ -116,7 +116,7 @@ Fundos de investimento, inclusive os do Itaú, com sugestão diária de aplicar 
 
 **Limites**: a análise é da classe do fundo (não da subclasse); não considera taxa de administração, imposto nem come-cotas; a cota da CVM chega com um ou dois dias de atraso. Interruptor `INVESTIMENTOS_FUNDOS_ENABLED=0`. Sem a migração, as rotas respondem "indisponível" e a aba some.
 
-## Fase "Nota do dia" (Claude Code, 03/12/2026)
+## Fase "Nota do dia" (Claude Code, 03/12/2026 · publicado #161)
 
 Aprovada pelo Eduardo com custo (versão com debate). Método inspirado no TradingAgents (analistas que debatem e um gestor que decide), sem código copiado.
 
