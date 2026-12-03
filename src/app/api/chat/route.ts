@@ -2,7 +2,7 @@ import { blocoPesquisa, pedePesquisaInvestimentos } from "@/lib/investimentos/pe
 import { blocoSinais, pedeSinais } from "@/lib/investimentos/chat-sinais";
 import { blocoSugestoes, pedeSugestoes } from "@/lib/investimentos/sugestoes";
 import { contextoLista, juntarAtivos } from "@/lib/investimentos/lista-chat";
-import { fundosEnabled, listaEnabled, sinaisEnabled } from "@/lib/investimentos/flag";
+import { fundosEnabled, listaEnabled, sinaisEnabled, notaEnabled } from "@/lib/investimentos/flag";
 import { z } from "zod";
 import { capturarErroServidor } from "@/lib/telemetria/capturar";
 import { resolveAcoes } from "@/lib/acoes-resolver";
@@ -422,6 +422,13 @@ export async function POST(request: Request) {
           const fundosSug = fun?.itens ?? [];
           const itensSug = sug ? [...sug.itens, ...fundosSug] : fundosSug.length ? fundosSug : null;
           pesquisaBlock += blocoSugestoes(itensSug, Date.now(), fundosSug.length ? (sug ? "tudo" : "fundos") : (sug?.base ?? "lista"));
+        }
+        // Nota diária por IA (já escrita pelo agendador): entra no "Começar o dia" e nas perguntas de sugestões. Só leitura, sem custo aqui.
+        if (notaEnabled() && pode(agente, "financas") && (querSugestoes || /come[cç]ar o dia|\bnota\b.{0,30}invest|invest.{0,30}\bnota\b/i.test(message))) {
+          const { carregarNota } = await import("@/lib/investimentos/nota/gerar");
+          const { blocoNota } = await import("@/lib/investimentos/nota/debate");
+          const nota = await carregarNota(supabase, user.id).catch(() => null);
+          if (nota && nota.dia === spNow().day) pesquisaBlock += blocoNota(nota);
         }
         const ativosSinais = sinaisEnabled() && pode(agente, "financas") && !lista?.mudar && !querSugestoes ? juntarAtivos(pedeSinais(message), lista?.ativos ?? []) : null;
         if (ativosSinais) {

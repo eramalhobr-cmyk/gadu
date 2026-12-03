@@ -38,6 +38,36 @@ export function useSugestoes(versao = 0): [Estado, () => void] {
   return [estado, () => setRev((n) => n + 1)];
 }
 
+type NotaDia = { dia: string; texto: string; analistas: { id: string; nome: string; texto: string }[] };
+
+/** Nota diária por IA (debate de analistas), escrita pelo agendador de manhã. Some quando não há nota ou o recurso está desligado. */
+export function NotaDoDia() {
+  const [nota, setNota] = useState<{ nota: NotaDia; aviso: string } | null>(null);
+  useEffect(() => {
+    const ctrl = new AbortController();
+    fetch("/api/investimentos/nota", { cache: "no-store", signal: ctrl.signal }).then(async (r) => {
+      const j = await r.json().catch(() => null);
+      if (ctrl.signal.aborted || !r.ok || !j?.nota || typeof j.nota.texto !== "string") return;
+      setNota({ nota: { dia: String(j.nota.dia), texto: j.nota.texto, analistas: Array.isArray(j.nota.analistas) ? j.nota.analistas : [] }, aviso: typeof j.aviso === "string" ? j.aviso : "" });
+    }).catch(() => {});
+    return () => ctrl.abort();
+  }, []);
+  if (!nota) return null;
+  return (
+    <div className="inv-nota" aria-labelledby="inv-nota-titulo">
+      <p id="inv-nota-titulo" className="inv-nota-titulo"><Icon name="spark" size={14} /> Nota do dia · {dia.format(new Date(`${nota.nota.dia}T12:00:00-03:00`))}</p>
+      <p>{nota.nota.texto}</p>
+      {nota.nota.analistas.length > 0 && (
+        <details className="inv-nota-mesa">
+          <summary>Como cada analista viu</summary>
+          <ul>{nota.nota.analistas.map((a) => <li key={a.id}><b>{a.nome}:</b> {a.texto}</li>)}</ul>
+        </details>
+      )}
+      {nota.aviso && <p className="muted small">{nota.aviso}</p>}
+    </div>
+  );
+}
+
 export function SugestoesPainel({ versao, onAsk, busy }: { versao: number; onAsk: (m: string) => void; busy: boolean }) {
   const [s, recarregar] = useSugestoes(versao);
   if (s.estado === "oculto") return null;
@@ -50,6 +80,7 @@ export function SugestoesPainel({ versao, onAsk, busy }: { versao: number; onAsk
         </div>
         <button className="btn btn-sm inv-ask" disabled={busy || s.estado !== "ok" || !s.dados.itens.length} onClick={() => onAsk("Quais são as sugestões de hoje para os meus investimentos? Explique o que mudou.")}>Perguntar ao GaDu</button>
       </div>
+      <NotaDoDia />
       {s.estado === "carregando" && <p role="status" className="muted">Calculando as sugestões…</p>}
       {s.estado === "erro" && <div className="notice" role="alert">Não consegui calcular as sugestões. <button className="link-btn" onClick={recarregar}>Tentar de novo</button></div>}
       {s.estado === "ok" && (s.dados.itens.length === 0

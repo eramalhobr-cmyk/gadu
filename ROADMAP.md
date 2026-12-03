@@ -47,8 +47,8 @@ Pedido do Eduardo: incluir e tirar ações por voz; sugestão diária de comprar
 |---|---|
 | ~~Incluir e tirar ações da lista por voz, em qualquer tela (também no Financeiro)~~ | já existia (#152); frases "inclui… nas minhas ações" e "exclui… das minhas ações" |
 | ~~Sugestões de hoje das ações: comprar, manter ou vender, o que mudou desde ontem~~ | painel em Investimentos, cartão no Hoje, pergunta por voz (sem banco novo, sem custo) |
-| Fundos (CVM, inclusive Itaú): buscar, acompanhar e sugerir aplicar mais, manter ou resgatar; por voz | pronto em PR (rascunho), aguarda aprovação do merge e da migração `20261203120001_invest_fundos.sql` |
-| Nota diária por IA no briefing (método de debate do TradingAgents) | aguarda ok de custo |
+| ~~Fundos (CVM, inclusive Itaú): buscar, acompanhar e sugerir aplicar mais, manter ou resgatar; por voz~~ | publicado (#160), migração `invest_fundos` aplicada |
+| ~~Nota diária por IA no briefing (debate de 4 analistas + gestor)~~ | aprovada pelo Eduardo (03/12); tabela `invest_notas`, agendador nos dias úteis |
 
 ### Onda 2 · o que sobrou
 | Frente | Depende de |

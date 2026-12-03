@@ -19,3 +19,10 @@ export function fundosEnabled(env: Record<string, string | undefined> = process.
   const v = (env.INVESTIMENTOS_FUNDOS_ENABLED ?? "").trim().toLowerCase();
   return !["0", "false", "off", "no", "nao", "não"].includes(v);
 }
+
+// Interruptor da nota diária por IA (debate de analistas; tabela invest_notas). LIGADO por padrão (custo aprovado pelo
+// Eduardo em 03/12/2026). INVESTIMENTOS_NOTA_ENABLED=0 para o agendador (sem custo), a rota (404) e o bloco da conversa.
+export function notaEnabled(env: Record<string, string | undefined> = process.env): boolean {
+  const v = (env.INVESTIMENTOS_NOTA_ENABLED ?? "").trim().toLowerCase();
+  return sinaisEnabled(env) && !["0", "false", "off", "no", "nao", "não"].includes(v);
+}
