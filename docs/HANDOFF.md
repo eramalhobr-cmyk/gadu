@@ -1,5 +1,10 @@
 # GaDu · Diário de bordo entre IAs
 
+## 03/12/2026 · 10:20 · Claude Code · UX-8: telas mais enxutas
+Eduardo aprovou tudo da crítica de 03/12 (`docs/design/critica-2026-12-03.md`). Branch `ccr-ux8-p0`: só CSS, texto e ordem de blocos (sem banco, sem custo). Arquivos: `ux7.css`, `ux.css`, `desktop.css`, `v2-pages.css`, `paineis.css`, `tips.ts`, `HojeGraficos.tsx`, `AttentionCard.tsx`, `TodayPage.tsx`, `FinanceiroPage.tsx`, `InvestimentosPage.tsx`, `InvestSugestoes.tsx`, `SettingsPage.tsx`, `ModulePage.tsx`, `e2e/auth.e2e.cjs`.
+- Como as capturas foram feitas: app compilado com um Supabase simulado e dados fictícios (script fora do repositório). Cuidado com ids: tarefas e lembretes usam id numérico; com id em texto, o Hoje esconde Feito/Adiar.
+- Sobra: um erro só em Investimentos quando a fonte cai; avatar flutuante no computador; validar no aparelho.
+
 ## 03/12/2026 · 09:36 · Claude Code · Investimentos publicados e casa arrumada para IAs em paralelo
 
 **Situação:** nada em andamento do Claude Code. Tudo abaixo está no ar, com CI verde e deploy de produção pronto.
@@ -141,6 +146,7 @@ Este é o caderno de passagem de bastão entre as IAs que programam o GaDu (Clau
 
 ## A revisar por outra IA
 Marque `[x]` quando revisar e anote quem revisou, a data e o resultado.
+- [ ] **UX-8** (Claude Code, `ccr-ux8-p0`): no aparelho, conferir o botão "Ver números do mês" do Hoje, "Mais números do mês" no Financeiro, as abas que rolam para o lado (Investimentos, Financeiro, Metas) e o palco da Conversa no tema claro.
 - [ ] **Nota do dia** (Claude Code, #161): (a) regras e prompts em `src/lib/investimentos/nota/debate.ts` (nada de preço ou notícia inventada, nunca "compre agora", dado não vira instrução); (b) reserva, liquidação e liberação do orçamento em `nota/gerar.ts` e `/api/cron/invest-nota`; (c) RLS de `invest_notas` (pessoa só lê e apaga); (d) qualidade e custo da 1ª nota real em 04/12; (e) Nota do dia e o botão em Ajustes a 390 px.
 - [ ] **Meus fundos** (Claude Code, #160): (a) leitor da CVM em `src/lib/investimentos/fundos/cvm.ts` (só o host da CVM, limites de tamanho e de linhas); (b) RLS de `invest_fundos` e `invest_fundo_cotas`; (c) "acompanha o fundo Itaú DI" por voz com a IA real; (d) aba Meus fundos a 390 px.
 - [ ] **Sugestões de hoje** (Claude Code, #159): regras de comprar, manter e vender em `src/lib/investimentos/sugestoes.ts` e o aviso "só sugestão" na tela e na fala.
