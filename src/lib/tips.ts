@@ -2,7 +2,7 @@
 export const TIPS = {
   hoje: {
     title: "Este é o seu dia, num lugar só",
-    text: "No topo fica o que importa agora. Toque no microfone, no centro da barra de baixo, para falar com o GaDu de qualquer tela. Em Mais fica todo o resto.",
+    text: "No topo fica o que importa agora. Para falar com o GaDu de qualquer tela, toque no microfone: no celular, ele fica no centro da barra de baixo; no computador, no canto da tela ou com Ctrl+K. O resto fica em Mais ou no menu.",
   },
   conversa: {
     title: "Fale como falaria com uma pessoa",

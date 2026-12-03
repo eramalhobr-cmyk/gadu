@@ -103,3 +103,10 @@
 .inv-nota-mesa summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
 .inv-nota-mesa ul { margin: 0; padding-left: 1.1em; display: grid; gap: 4px; }
 .inv-sug-mudou { font-weight: 600; color: var(--hot); }
+
+/* UX-8: no celular, os números do mês do Hoje começam recolhidos; no computador sempre aparecem. */
+.tc-toggle { justify-self: start; }
+@media (max-width: 1023px) { .today-charts.fechado > :not(.tc-toggle) { display: none; } }
+@media (min-width: 1024px) { .tc-toggle { display: none; } }
+.inv-bt > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
+.inv-bt[open] > summary { margin-bottom: var(--s-1); }

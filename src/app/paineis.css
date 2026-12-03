@@ -67,3 +67,6 @@
 
 .band-prog .gkpi-row > :nth-child(5) { grid-column: 1 / -1; }
 .pnl-hd .band-t { flex: 1; min-width: 0; }
+
+/* UX-8: com exatamente 3 números, uma linha só (em vez de 2 + 1 sozinho). */
+@media (max-width: 420px) { .gkpi-row:has(> :nth-child(3):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

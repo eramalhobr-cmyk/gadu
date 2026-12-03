@@ -15,7 +15,7 @@
 /* ---------- Conversa no celular: palco grande quando vazia ou em voz; encolhe ao digitar ---------- */
 @media (max-width: 1023px) {
   .chat-ava, .chat-stage { transition: width 0.25s var(--ease), height 0.25s var(--ease), padding 0.25s var(--ease); }
-  .chat2.stage-big:not(:has(#msg:focus)) .chat-stage { position: relative; flex-direction: column; justify-content: center; gap: var(--s-2); padding: var(--s-4) var(--s-4) var(--s-3); background: radial-gradient(circle at 50% 40%, rgb(var(--sig-rgb) / 0.14), transparent 65%), var(--panel); }
+  .chat2.stage-big:not(:has(#msg:focus)) .chat-stage { position: relative; flex-direction: column; justify-content: center; gap: var(--s-2); padding: var(--s-4) var(--s-4) var(--s-3); background: radial-gradient(circle at 50% 40%, rgb(var(--sig-rgb) / 0.14), transparent 65%); }
   .chat2.stage-big:not(:has(#msg:focus)) .chat-ava { width: min(46vw, 190px); height: min(46vw, 190px); box-shadow: 0 0 0 1px rgb(var(--sig-rgb) / 0.3); }
   .chat2.stage-big:not(:has(#msg:focus)) .chat-stage .meta { flex: none; justify-content: center; text-align: center; }
   .chat2.stage-big:not(:has(#msg:focus)) .chat-stage .acts { position: absolute; top: var(--s-2); right: var(--s-2); }

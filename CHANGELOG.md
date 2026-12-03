@@ -1,5 +1,9 @@
 # GaDu · Changelog
 
+
+## 03/12/2026 · UX-8 · telas mais enxutas (Claude Code)
+- **Desenvolvido:** correções da crítica de 03/12 (`docs/design/critica-2026-12-03.md`). Conversa sem caixa branca atrás do avatar; dica do Hoje certa no computador; sem "brapi" na tela; Hoje com um só convite do Google e números do mês recolhidos no celular; Financeiro com as abas logo abaixo do saldo e o resto em "Mais números do mês"; conta paga sem risco; Investimentos com um aviso só e o teste da regra recolhido; Configurações com "Uso de IA" e motores recolhidos; abas que rolam em vez de quebrar; frases novas em Mais.
+- **Testado:** `npx tsc --noEmit`, `npm test` (722 + 368), `npm run build`; capturas a 390 e 1440 px com dados fictícios, sem rolagem lateral. Altura no celular: Financeiro 3.166 → 1.589 px, Hoje 4.276 → 3.730 px, Investimentos 4.090 → 3.563 px.
 ## 03/12/2026 · Investimentos · sugestões de hoje (Claude Code, #159, publicado)
 - **Sugestões de hoje:** para cada papel da Minha lista (ou dos Acompanhados, com a lista vazia), comprar, manter ou vender, com o motivo principal e o que mudou desde o pregão anterior. Painel no topo de Investimentos, cartão "Investimentos hoje" no Hoje e pergunta por voz ("quais as sugestões de hoje para minhas ações?"). Usa o motor de sinais que já existia, sem banco novo e sem custo de IA além da resposta da conversa. Rota `GET /api/investimentos/sugestoes` (`INVESTIMENTOS_SINAIS_ENABLED`). O GaDu não envia ordem nem move dinheiro.
 - **Minha lista por voz:** novas frases de exemplo ("inclui a Vale nas minhas ações", "exclui a Petrobras das minhas ações"); funciona em qualquer tela, inclusive no Financeiro.

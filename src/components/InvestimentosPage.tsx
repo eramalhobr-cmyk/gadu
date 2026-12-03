@@ -19,7 +19,7 @@ const data = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "
 const dataCurta = new Intl.DateTimeFormat("pt-BR", { month: "short", year: "2-digit", timeZone: "UTC" });
 const formatar = (v: number | null) => v === null ? "Sem dados" : percentual.format(v / 100);
 const moeda = (v: number, m: string) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: m || "BRL" }).format(v);
-const AVISO = "Estudo automático com dados públicos. Não é recomendação de investimento.";
+const AVISO = "Só sugestão, com dados públicos. Não é recomendação de investimento: você decide e aplica no seu banco. O GaDu não compra, não vende e não move dinheiro.";
 
 // Cor + símbolo + texto: o sinal nunca depende só da cor.
 const SINAL: Record<SinalId, { texto: string; icone: string }> = {
@@ -164,7 +164,8 @@ function CartaoSinal({ a, busy, onAsk }: { a: SinalAcao; busy: boolean; onAsk: (
       <ul className="inv-motivos">{a.motivos.map((m) => <li key={m}>{m}</li>)}</ul>
       <MiniGrafico ticker={a.ticker} precos={a.grafico.precos} media={a.grafico.sma200} />
       {b ? (
-        <div className="inv-bt">
+        <details className="inv-bt">
+          <summary>{b.perdeuDaReferencia ? "No último ano, a regra perdeu de só segurar a ação" : "No último ano, a regra ganhou de só segurar a ação"}</summary>
           <p><b>Teste da regra</b> <span className="muted">({dataCurta.format(new Date(b.inicio))} a {dataCurta.format(new Date(b.fim))}, custo 0,1% por troca)</span></p>
           <dl>
             <div><dt>Regra</dt><dd>{pct1.format(b.retornoRegra)}</dd></div>
@@ -175,7 +176,7 @@ function CartaoSinal({ a, busy, onAsk }: { a: SinalAcao; busy: boolean; onAsk: (
           <p className={b.perdeuDaReferencia ? "inv-perdeu" : "inv-ganhou"}>
             {b.perdeuDaReferencia ? "A regra perdeu de comprar e segurar." : "A regra ganhou de comprar e segurar."}
           </p>
-        </div>
+        </details>
       ) : <p className="muted">Histórico curto para testar a regra.</p>}
       <small className="muted">{a.fonte} · {data.format(new Date(a.horario))}</small>
       <button className="btn btn-sm inv-ask" disabled={busy} onClick={() => onAsk(`Como está a ${a.nome} (${a.ticker})? Explique o sinal.`)}>Perguntar ao GaDu</button>
@@ -249,7 +250,7 @@ function CotacoesBrapi({ onAsk, busy }: { onAsk: (mensagem: string) => void; bus
 
   return (
     <details className="inv-como">
-      <summary>Variação por pregões (brapi)</summary>
+      <summary>Variação por pregões</summary>
       <div className="row wrap-actions">
         <button className="btn" onClick={() => { setCotacoes(null); setErro(""); setVersao((v) => v + 1); }}>Atualizar cotações</button>
         <button className="btn btn-pri" disabled={busy || !cotacoes?.some(Boolean)} onClick={() => onAsk(PEDIDO_PESQUISA)}>Comparar com o GaDu</button>

@@ -98,6 +98,8 @@ const MORE_TEXT: Partial<Record<ViewId, string>> = {
   projetos: "Tarefas separadas por projeto",
   memoria: "O que o GaDu sabe sobre você",
   agentes: "Ajudantes para cada assunto",
+  dieta: "Remédio, comida, água e peso",
+  investimentos: "Sugestões para suas ações e fundos",
 };
 
 /** Tela "Mais" (UX-1): tudo o que funciona e não cabe na barra de baixo, em blocos grandes; a conta no mesmo lugar.
@@ -155,7 +157,7 @@ export function ModulesHub(props: {
                 {extra3d && (
                   <a className="more-tile" href="/app/3d" style={{ ["--c" as string]: colorVar("hot") }}>
                     <span className="hub-ico" aria-hidden="true"><Icon name="cube" size={24} /></span>
-                    <span className="hub-t"><b>3D</b><small>Peças para imprimir na A1</small></span>
+                    <span className="hub-t"><b>3D</b><small>Peças para imprimir em 3D</small></span>
                     <span className="pill parcial">Beta</span>
                   </a>
                 )}
