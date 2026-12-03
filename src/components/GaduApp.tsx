@@ -121,7 +121,8 @@ export function GaduApp(props: {
   flash: string | null;
   initialView: ViewId;
   initialTheme: Theme;
-  autoStart: "briefing" | "review" | null;
+  autoStart: "briefing" | "review" | "falar" | null;
+  acao?: "gasto" | "compartilhado" | "ler" | "dose" | null;
   admin: boolean;
   /** FINANCE_ENABLED: false esconde a tela Financeiro e o módulo na navegação. */
   financeEnabled: boolean;
@@ -832,10 +833,13 @@ export function GaduApp(props: {
 
   // Toque na notificação da manhã (/app?start=briefing): abre a conversa e começa o dia.
   const started = useRef(false);
+  const [acao, setAcao] = useState(props.acao ?? null);
   useEffect(() => {
     if (!props.autoStart || started.current) return;
     started.current = true;
     if (props.autoStart === "review") { setTab("hoje"); setReview(true); return; }
+    // Atalho "Falar" do ícone do app: abre a tela de escuta na tela em que abriu. Se o navegador pedir um toque, o botão fica à vista.
+    if (props.autoStart === "falar") { setTimeout(() => dockTalkRef.current(), 400); return; }
     setTab("conversa");
     setTimeout(() => void sendRef.current("Começar o dia"), 300);
   }, [props.autoStart]);
@@ -1328,8 +1332,8 @@ export function GaduApp(props: {
         {view === "lista_compras" && props.listaComprasEnabled && <ListaComprasPage />}
         {view === "compras" && props.comprasEnabled && <ComprasPage />}
         {view === "filhos" && props.agendaFilhosEnabled && <FilhosPage />}
-        {view === "dieta" && props.dietaEnabled && <DietaPage />}
-        {view === "financeiro" && props.financeEnabled && <FinanceiroPage />}
+        {view === "dieta" && props.dietaEnabled && <DietaPage abrirDoses={acao === "dose"} onAcao={() => setAcao(null)} />}
+        {view === "financeiro" && props.financeEnabled && <FinanceiroPage acao={acao === "dose" ? null : acao} onAcao={() => setAcao(null)} />}
         {view === "metas" && props.goalsEnabled && <MetasPage onAsk={(q) => { if (q.endsWith(" ")) { setDraft(q); openAssist(true); } else { speaker?.unlock(); openAssist(true); void send(q); } }} onOpenTasks={() => setTab("tarefas")} />}
         {view && isOverview(view) && <ModulePage id={moduleOf(view).id} onOpen={setTab} />}
         {view === "memoria" && <MemoryPage blocked={props.initialBlocked} onChange={refreshPending} onOpenConversation={openConversation} />}

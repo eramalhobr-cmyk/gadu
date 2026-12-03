@@ -34,7 +34,8 @@ const n1 = (v: number, c = 1) => v.toLocaleString("pt-BR", { maximumFractionDigi
 const ddmm = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
 const diaNome = (d: string) => DIAS_SEMANA[new Date(`${d}T12:00:00Z`).getUTCDay()];
 
-export function DietaPage() {
+/** `abrirDoses`: atalho "Tomei o remédio" do ícone do app; abre direto na aba Remédio. */
+export function DietaPage({ abrirDoses, onAcao }: { abrirDoses?: boolean; onAcao?: () => void } = {}) {
   const [r, setR] = useState<Resumo | null>(null);
   const [agora, setAgora] = useState(() => Date.now());
   const [fotoIa, setFotoIa] = useState(false);
@@ -42,7 +43,10 @@ export function DietaPage() {
   const [aba, setAba] = useState<Aba>("hoje");
   const [revisao, setRevisao] = useState(0);
 
-  useEffect(() => { setAba(lerAba()); }, []);
+  useEffect(() => {
+    if (abrirDoses) { setAba("doses"); onAcao?.(); } else setAba(lerAba());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   useEffect(() => {
     const atualizar = () => setRevisao((x) => x + 1);
     window.addEventListener(DIETA_ATUALIZADA, atualizar);

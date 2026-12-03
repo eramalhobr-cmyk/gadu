@@ -16,10 +16,10 @@ import { APP_VERSION } from "@/lib/config";
 import { accessOf } from "@/lib/access";
 import { supabaseServer } from "@/lib/supabase/server";
 
-export type AppParams = { google?: string; tab?: string; start?: string };
+export type AppParams = { google?: string; tab?: string; start?: string; acao?: string };
 
 /** Dados que toda tela do app precisa (cabeçalho, menu, conversa, voz). Redireciona para o login sem acesso. */
-export async function loadApp({ google, tab, start }: AppParams = {}) {
+export async function loadApp({ google, tab, start, acao }: AppParams = {}) {
   const supabase = await supabaseServer();
   const { data: auth } = await supabase.auth.getUser();
   const user = auth.user;
@@ -70,7 +70,9 @@ export async function loadApp({ google, tab, start }: AppParams = {}) {
       seenTips: Array.isArray(settings.tips) ? settings.tips.map(String).slice(0, 20) : [],
       // Pessoa nova (sem o guia feito e sem dicas vistas) abre o guia de primeiro uso. Preferência em profiles.settings.onboarding, sem migração.
       showOnboarding: needsOnboarding(settings),
-      autoStart: (start === "briefing" || start === "review" ? start : null) as "briefing" | "review" | null,
+      autoStart: (start === "briefing" || start === "review" || start === "falar" ? start : null) as "briefing" | "review" | "falar" | null,
+      // Atalhos do app instalado e Compartilhar do celular: uma ação só, lida pela tela de destino.
+      acao: (acao === "gasto" || acao === "compartilhado" || acao === "ler" || acao === "dose" ? acao : null) as "gasto" | "compartilhado" | "ler" | "dose" | null,
       flash: typeof google === "string" ? google.slice(0, 20) : null,
     },
   };

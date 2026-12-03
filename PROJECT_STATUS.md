@@ -1,5 +1,7 @@
 # GaDu · Situação do projeto
 
+**Mandar para o GaDu, atalhos e assinaturas (03/12/2026):** atalhos no ícone do app; Compartilhar → GaDu lê boleto e Pix no aparelho, sem IA, e vira conta ou gasto; painel de assinaturas com aumento de preço e "quanto gasto com assinaturas?". Sem migração e sem custo. **Ponto de retomada:** validar no Android; a leitura de comprovante e extrato por IA espera o ok do Eduardo para o custo.
+
 **Investimentos (03/12/2026):** publicados as Sugestões de hoje (comprar, manter ou vender, com o que mudou desde ontem; #159), Meus fundos da CVM, inclusive do Itaú (aplicar mais, manter ou resgatar contra CDI ou Ibovespa; #160) e a Nota do dia por IA, com debate de 4 analistas e um gestor (#161). Migrações `invest_fundos` e `invest_notas` aplicadas. A nota tem liga/desliga em Ajustes (ligada) e a 1ª sai em 04/12. Só sugestão: o GaDu não envia ordem nem move dinheiro. **Ponto de retomada:** conferir a 1ª nota e o custo em Consumo; validar no aparelho; frentes livres em [ROADMAP](ROADMAP.md) ("Frentes livres para evoluir em paralelo"). [Detalhes](docs/INVESTIMENTOS.md).
 
 **Dieta (03/12/2026):** acompanhamento para quem usa remédio GLP-1, com doses, rodízio, estoque, refeições (com foto do prato), peso e medidas, fotos de antes e depois, sintomas, atividade, lembrete de dose e PDF para o médico. Tudo por voz. Publicada (#157), migração `dieta` aplicada (9 tabelas e bucket privado). Falta validar no aparelho. [Detalhes](docs/FEATURE-DIETA.md).

@@ -1,6 +1,8 @@
 "use client";
 // Financeiro (base): Contas e Dia a dia. Tudo passa pelas rotas /api/finance/* (sessão obrigatória, RLS); nada de chave no navegador.
 import { MSG, loadFailed } from "@/lib/errors";
+import { FinAssinaturas } from "./FinAssinaturas";
+import { LerBoleto } from "./LerBoleto";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { formatBRL, formatBRLRound } from "@/lib/finance/money";
 import type { ItemComMes } from "@/lib/finance/month";
@@ -32,7 +34,10 @@ async function api(path: string, init?: RequestInit): Promise<{ ok: boolean; sta
 }
 const br = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 
-export function FinanceiroPage() {
+/** `acao` vem dos atalhos do app instalado e do Compartilhar: "gasto" abre o lançamento, "compartilhado" lê o que chegou, "ler" abre o leitor. */
+export type FinAcao = "gasto" | "compartilhado" | "ler";
+
+export function FinanceiroPage({ acao, onAcao }: { acao?: FinAcao | null; onAcao?: () => void } = {}) {
   const hoje = todayKey();
   const [ano, setAno] = useState(Number(hoje.slice(0, 4)));
   const [mes, setMes] = useState(Number(hoje.slice(5, 7)));
@@ -40,6 +45,7 @@ export function FinanceiroPage() {
   const [data, setData] = useState<Payload | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [toast, setToast] = useState<{ text: string; err?: boolean } | null>(null);
+  const [leitor, setLeitor] = useState<null | "colar" | "compartilhado">(null);
 
   const load = useCallback(async () => {
     const r = await api(`/api/finance/resumo?ano=${ano}&mes=${mes}`);
@@ -68,6 +74,14 @@ export function FinanceiroPage() {
     setTab("dia");
     window.setTimeout(() => { const el = document.getElementById("fin-valor"); el?.scrollIntoView({ block: "center" }); el?.focus(); }, 60);
   }
+  // Atalho ou Compartilhar: age uma vez, quando o mês já carregou (o campo de valor só existe depois disso).
+  useEffect(() => {
+    if (!acao || !data) return;
+    if (acao === "gasto") lancarGasto();
+    else { setTab("contas"); setLeitor(acao === "compartilhado" ? "compartilhado" : "colar"); window.setTimeout(() => document.getElementById("ler-boleto")?.scrollIntoView({ block: "start" }), 60); }
+    onAcao?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [acao, data]);
   return (
     <ModuleScreen title="Financeiro" text="Contas do mês e gastos do dia a dia. Pergunte ao GaDu ou lance por aqui."
       action={<PrimaryAction onClick={lancarGasto}>Lançar gasto</PrimaryAction>}>
@@ -93,7 +107,11 @@ export function FinanceiroPage() {
               <button role="tab" id="tab-salario" aria-selected={tab === "salario"} aria-controls="pn-salario" onClick={() => setTab("salario")}>Salário</button>
             </div>
             {tab === "contas"
-              ? <div role="tabpanel" id="pn-contas" aria-labelledby="tab-contas" className="stack">{data.fixos && data.fixos.itens.length > 0 && <LancarFixos fixos={data.fixos} run={run} />}<Contas data={data} ano={ano} mes={mes} run={run} />{data.registro && <Registro versao={data} />}<ConfigPanel data={data} run={run} /></div>
+              ? <div role="tabpanel" id="pn-contas" aria-labelledby="tab-contas" className="stack">
+                {leitor
+                  ? <LerBoleto compartilhado={leitor === "compartilhado"} contas={data.itens.filter((i) => i.tipo === "despesa").map((i) => ({ id: i.id, nome: i.nome }))} onFechar={() => setLeitor(null)} onFeito={(t) => { setLeitor(null); say(t); void load(); }} />
+                  : <button className="btn" onClick={() => setLeitor("colar")}>Ler boleto ou Pix</button>}
+                {data.fixos && data.fixos.itens.length > 0 && <LancarFixos fixos={data.fixos} run={run} />}<Contas data={data} ano={ano} mes={mes} run={run} /><FinAssinaturas versao={data} />{data.registro && <Registro versao={data} />}<ConfigPanel data={data} run={run} /></div>
               : tab === "dia"
                 ? <div role="tabpanel" id="pn-dia" aria-labelledby="tab-dia" className="stack"><DiaADia data={data} ano={ano} mes={mes} isAtual={isAtual} run={run} /></div>
                 : tab === "tetos"

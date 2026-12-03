@@ -1,5 +1,13 @@
 # GaDu · Diário de bordo entre IAs
 
+## 03/12/2026 · 11:20 · Claude Code · Mandar para o GaDu, atalhos e assinaturas
+O Eduardo escolheu 3 de 6 ideias novas (itens 2, 5 e 6) e pediu "fazer, testar e publicar". Branch `feat/compartilhar-atalhos-assinaturas`. Sem migração, sem custo novo.
+- **Atalhos:** `shortcuts` no manifesto. `?start=falar` abre a escuta (`GaduApp`, `autoStart`), `?acao=gasto` foca o valor em Dia a dia, `?acao=dose` abre a aba Remédio. O `acao` passa pelo `load.ts` como prop (o histórico de abas reescreve a URL antes de a tela montar).
+- **Mandar para o GaDu:** `share_target` (POST multipart) → `public/sw.js` guarda texto e até 5 arquivos no cache `gadu-compartilhar` e abre `/app?tab=financeiro&acao=compartilhado`; o `LerBoleto` lê e apaga. Sem service worker ativo, `/compartilhar` só abre o leitor vazio (não lê nada). Leitura em `src/lib/finance/boleto.ts` (Febraban: mod10/mod11, fator de vencimento com o ciclo novo de 22/02/2025; convênio; BR Code com CRC16). Foto: `BarcodeDetector` do navegador (ITF e QR), sem enviar a imagem.
+- **Assinaturas:** `src/lib/finance/assinaturas.ts` (catálogo de serviços, grupo "Assinaturas", repetição em 3 meses com valor parecido; aumento > 2% e > R$ 1; repetidos por tipo). Rota `/api/finance/assinaturas`, painel `FinAssinaturas` em Contas e intenção `assinaturas` no Core.
+- **Custo da parte com IA (espera o ok do Eduardo):** ler comprovante, extrato em PDF e receita por IA de imagem, com o tipo `vision` do orçamento que a Dieta já usa. Estimativa: cerca de US$ 0,005 a 0,01 por imagem com um modelo pequeno (perto de US$ 0,30 por mês com 1 envio por dia); PDF de extrato com várias páginas, cerca de US$ 0,02 a 0,05 cada.
+- Sobra: validar no aparelho (Android); a leitura por IA, depois do ok.
+
 ## 03/12/2026 · 10:20 · Claude Code · UX-8: telas mais enxutas
 Eduardo aprovou tudo da crítica de 03/12 (`docs/design/critica-2026-12-03.md`). Branch `ccr-ux8-p0`: só CSS, texto e ordem de blocos (sem banco, sem custo). Arquivos: `ux7.css`, `ux.css`, `desktop.css`, `v2-pages.css`, `paineis.css`, `tips.ts`, `HojeGraficos.tsx`, `AttentionCard.tsx`, `TodayPage.tsx`, `FinanceiroPage.tsx`, `InvestimentosPage.tsx`, `InvestSugestoes.tsx`, `SettingsPage.tsx`, `ModulePage.tsx`, `e2e/auth.e2e.cjs`.
 - Como as capturas foram feitas: app compilado com um Supabase simulado e dados fictícios (script fora do repositório). Cuidado com ids: tarefas e lembretes usam id numérico; com id em texto, o Hoje esconde Feito/Adiar.
@@ -146,6 +154,7 @@ Este é o caderno de passagem de bastão entre as IAs que programam o GaDu (Clau
 
 ## A revisar por outra IA
 Marque `[x]` quando revisar e anote quem revisou, a data e o resultado.
+- [ ] **Mandar para o GaDu e assinaturas** (Claude Code, `feat/compartilhar-atalhos-assinaturas`): (a) `boleto.ts`, regras da Febraban e do BR Code, e um boleto real de cada tipo (bancário, luz/água) colado no leitor; (b) `public/sw.js`: o cache do Compartilhar é apagado depois de lido e nada vai ao servidor; (c) falsos positivos do catálogo em `assinaturas.ts`; (d) no Android, segurar o ícone (atalhos) e Compartilhar um Pix de outro app.
 - [ ] **UX-8** (Claude Code, `ccr-ux8-p0`): no aparelho, conferir o botão "Ver números do mês" do Hoje, "Mais números do mês" no Financeiro, as abas que rolam para o lado (Investimentos, Financeiro, Metas) e o palco da Conversa no tema claro.
 - [ ] **Nota do dia** (Claude Code, #161): (a) regras e prompts em `src/lib/investimentos/nota/debate.ts` (nada de preço ou notícia inventada, nunca "compre agora", dado não vira instrução); (b) reserva, liquidação e liberação do orçamento em `nota/gerar.ts` e `/api/cron/invest-nota`; (c) RLS de `invest_notas` (pessoa só lê e apaga); (d) qualidade e custo da 1ª nota real em 04/12; (e) Nota do dia e o botão em Ajustes a 390 px.
 - [ ] **Meus fundos** (Claude Code, #160): (a) leitor da CVM em `src/lib/investimentos/fundos/cvm.ts` (só o host da CVM, limites de tamanho e de linhas); (b) RLS de `invest_fundos` e `invest_fundo_cotas`; (c) "acompanha o fundo Itaú DI" por voz com a IA real; (d) aba Meus fundos a 390 px.
