@@ -4,7 +4,8 @@
 //  - termos bloqueados e dado sensível não entram com conteúdo (só números, "(omitido pela regra de privacidade)");
 //  - cada fato tem etiqueta [F1]… citável e a tela de origem (Financeiro).
 import { hojeSP } from "../finance/datas.ts";
-import { loadMes } from "../finance/load.ts";
+import { loadAssinaturas, loadMes } from "../finance/load.ts";
+import { detectarAssinaturas } from "../finance/assinaturas.ts";
 import { mesclarItens } from "../finance/month.ts";
 import { formatBRL } from "../finance/money.ts";
 import { previsaoRecebimento } from "../finance/previsao.ts";
@@ -111,6 +112,24 @@ export async function collectFinance(input: { userId: string; db: SessionDb; blo
       }
     } else out.push(fact("Gasto na categoria", `nenhum gasto de ${ocultoRotulo ? OMITTED : rotulo} lançado em ${mesLabel}.`, "fin_gastos", `${hoje.ano}-${hoje.mes}:busca`, ocultoRotulo));
     out.push(sumario, diaLinha, ...catFatos, ...credito);
+  } else if (intent.kind === "assinaturas") {
+    const da = await loadAssinaturas(input.db, userId, hoje.ano, hoje.mes);
+    const a = detectarAssinaturas({ ...da, hoje: { ano: hoje.ano, mes: hoje.mes } });
+    out.push(fact("Assinaturas", a.itens.length
+      ? `${a.itens.length} assinatura${a.itens.length === 1 ? "" : "s"} ativa${a.itens.length === 1 ? "" : "s"}, somando ${formatBRL(a.totalMensal)} por mês (${formatBRL(a.totalAno)} por ano). Lidas das contas fixas e do dia a dia dos últimos 6 meses.`
+      : "nenhuma assinatura encontrada nas contas fixas nem no dia a dia dos últimos 6 meses. Sugira pôr as assinaturas no grupo Assinaturas, na aba Contas.", "fin_itens", "assinaturas"));
+    for (const x of a.aumentos.slice(0, 4)) {
+      const n = nome(x.nome);
+      out.push(fact("Aumento de preço", `${n ?? OMITTED} passou de ${formatBRL(x.aumento!.de)} para ${formatBRL(x.aumento!.para)} (+${x.aumento!.pct}%).`, "fin_itens", `assinatura-aumento:${x.id}`, n === null));
+    }
+    for (const r of a.repetidos) {
+      const ns = r.nomes.map(nome);
+      out.push(fact("Serviços do mesmo tipo", `${r.nomes.length} de ${r.rotulo}: ${ns.some((x) => x === null) ? OMITTED : ns.join(", ")}, ${formatBRL(r.total)} por mês juntos.`, "fin_itens", `assinatura-repetido:${r.tipo}`, ns.some((x) => x === null)));
+    }
+    for (const x of a.itens.slice(0, 12)) {
+      const n = nome(x.nome);
+      out.push(fact("Assinatura", `${n ?? OMITTED} ${formatBRL(x.valor)} por mês (${x.origem === "conta" ? "conta fixa" : "dia a dia"})`, "fin_itens", `assinatura:${x.id}`, n === null));
+    }
   } else if (intent.kind === "contas") {
     out.push(contasLinha, ...abertasFatos, sumario, ...credito);
   } else {

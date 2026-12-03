@@ -34,6 +34,9 @@ test("intenções: perguntas financeiras simples, sem IA; atenção e conversa c
     ["paguei 120,50 de luz", { kind: "gasto" }],
     ["comprei um tênis por 200", { kind: "gasto" }],
     ["lança um gasto de 30 reais com lanche", { kind: "gasto" }],
+    ["quanto gasto com assinaturas?", { kind: "assinaturas" }],
+    ["Quais assinaturas eu tenho este ano?", { kind: "assinaturas" }],
+    ["alguma assinatura aumentou de preço?", { kind: "assinaturas" }],
   ];
   for (const [msg, esperado] of casos) assert.deepEqual(detectFinanceIntent(msg), esperado, msg);
   for (const msg of ["O que merece minha atenção hoje?", "Como está meu dia?", "Me conta uma piada", "anota aí: ligar para 3 clientes", "gastei tempo demais nisso", "quanto custa um voo para Lisboa", ""]) assert.equal(detectFinanceIntent(msg), null, msg);
@@ -84,6 +87,20 @@ test("categoria: total e últimos gastos; termo livre procura na descrição; se
   assert.match(t.facts[0].text, /padaria somou R\$ 25,50 em 1 gasto/);
   const n = await collectFinance({ userId: A, db, blocked: [], intent: { kind: "categoria", categoria: "Viagens" }, now: NOW });
   assert.match(n.facts[0].text, /nenhum gasto de Viagens lançado/);
+});
+
+test("assinaturas: total por mês, aumento de preço e serviços do mesmo tipo; nada de B", async () => {
+  const d = dataset();
+  d.fin_itens.push(it("nf", A, { nome: "Netflix", grupo: "Assinaturas" }), it("nf-b", B, { nome: "SEGREDO-B Netflix" }));
+  d.fin_item_meses.push(mm("nf", A, 44.9, { mes: 10 }), mm("nf", A, 59.9), mm("nf-b", B, 99));
+  d.fin_gastos.push(gs("s1", A, 21.9, { descricao: "Spotify", categoria: "Lazer" }), gs("s2", A, 19.9, { descricao: "Deezer", categoria: "Lazer" }));
+  const { db } = fakeDb(A, d);
+  const r = await collectFinance({ userId: A, db, blocked: [], intent: { kind: "assinaturas" }, now: NOW });
+  const txt = r.facts.map((f) => f.text).join("\n");
+  assert.match(txt, /3 assinaturas ativas, somando R\$ 101,70 por mês/);
+  assert.match(txt, /Netflix passou de R\$ 44,90 para R\$ 59,90 \(\+33%\)/);
+  assert.match(txt, /2 de música: Spotify, Deezer/);
+  assert.doesNotMatch(txt, /SEGREDO-B/);
 });
 
 test("privacidade: termo bloqueado e dado sensível ficam omitidos (nomes, descrições, categoria); números continuam", async () => {

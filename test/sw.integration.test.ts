@@ -11,6 +11,7 @@ function boot(opts: { clients?: { url: string; focus: () => Promise<unknown>; na
   const opened: string[] = [];
   const calls: { url: string; init?: Record<string, unknown> }[] = [];
   const subscribed: unknown[] = [];
+  const puts: { cache: string; key: string; res: Response }[] = [];
   const self = {
     location: { origin: "https://gadu.example" },
     navigator: { userAgent: "Mozilla/5.0 (Linux; Android 16) Chrome/140 Mobile" },
@@ -28,7 +29,8 @@ function boot(opts: { clients?: { url: string; focus: () => Promise<unknown>; na
   };
   const ctx = vm.createContext({
     self, URL, Uint8Array, ArrayBuffer, JSON, Promise, console,
-    caches: { open: () => Promise.resolve({ addAll: () => Promise.resolve(), put: () => {} }), keys: () => Promise.resolve([]), match: () => Promise.resolve(undefined), delete: () => Promise.resolve(true) },
+    Response,
+    caches: { open: (name: string) => Promise.resolve({ addAll: () => Promise.resolve(), put: (key: string, res: Response) => { puts.push({ cache: name, key, res }); return Promise.resolve(); } }), keys: () => Promise.resolve([]), match: () => Promise.resolve(undefined), delete: () => Promise.resolve(true) },
     fetch: (url: string, init?: Record<string, unknown>) => { calls.push({ url, init }); return Promise.resolve({ ok: true }); },
     atob,
   });
@@ -38,7 +40,7 @@ function boot(opts: { clients?: { url: string; focus: () => Promise<unknown>; na
     handlers[type]({ ...e, waitUntil: (x: Promise<unknown>) => { p = x; } });
     await p;
   };
-  return { handlers, fire, shown, opened, calls, subscribed };
+  return { handlers, fire, shown, opened, calls, subscribed, puts };
 }
 
 test("push: mostra a notificação com ícone, selo monocromático e a rota recebida", async () => {
@@ -98,4 +100,29 @@ test("pushsubscriptionchange: sem chave para reassinar, não faz nada (e não qu
   await sw.fire("pushsubscriptionchange", {});
   assert.equal(sw.subscribed.length, 0);
   assert.equal(sw.calls.length, 0);
+});
+
+test("compartilhar: guarda texto e imagem no aparelho, ignora outros tipos e abre o leitor do Financeiro", async () => {
+  const sw = boot();
+  const fd = new FormData();
+  fd.set("text", "Boleto 34191.23454 67890.123457");
+  fd.append("arquivos", new Blob(["img"], { type: "image/jpeg" }), "foto.jpg");
+  fd.append("arquivos", new Blob(["x"], { type: "application/zip" }), "a.zip");
+  let res: Promise<Response> | undefined;
+  sw.handlers.fetch({ request: new Request("https://gadu.example/compartilhar", { method: "POST", body: fd }), respondWith: (r: Promise<Response>) => { res = r; } });
+  const r = await res!;
+  assert.equal(r.status, 303);
+  assert.match(r.headers.get("location") ?? "", /\/app\?tab=financeiro&acao=compartilhado$/);
+  assert.deepEqual(sw.puts.map((p) => `${p.cache} ${p.key}`), ["gadu-compartilhar /compartilhar/arquivo-0", "gadu-compartilhar /compartilhar/meta"]);
+  const meta = await sw.puts[1].res.json();
+  assert.equal(meta.texto, "Boleto 34191.23454 67890.123457");
+  assert.equal(meta.arquivos, 1);
+  assert.equal(sw.calls.length, 0, "nada vai para o servidor");
+});
+
+test("compartilhar: outro método ou outro caminho não é interceptado", () => {
+  const sw = boot();
+  let chamado = false;
+  sw.handlers.fetch({ request: new Request("https://gadu.example/api/finance/gastos", { method: "POST", body: "{}" }), respondWith: () => { chamado = true; } });
+  assert.equal(chamado, false);
 });

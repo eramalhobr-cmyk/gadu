@@ -1,6 +1,8 @@
 // Service worker do GaDu: deixa o app abrir rápido e mostra uma tela amigável sem internet.
-// Nunca guarda respostas de API, login ou dados da pessoa.
-const VERSION = "gadu-v7";
+// Nunca guarda respostas de API, login ou dados da pessoa. Única exceção: o que a pessoa manda pelo "Compartilhar"
+// fica guardado só até o leitor do Financeiro abrir (segundos) e é apagado assim que é lido.
+const VERSION = "gadu-v8";
+const SHARE = "gadu-compartilhar";
 const SHELL = ["/offline", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/badge-96.png"];
 
 self.addEventListener("install", (event) => {
@@ -9,14 +11,35 @@ self.addEventListener("install", (event) => {
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k)))).then(() => self.clients.claim()),
+    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== VERSION && k !== SHARE).map((k) => caches.delete(k)))).then(() => self.clients.claim()),
   );
 });
 
+// "Compartilhar → GaDu" (share_target do manifesto): guarda o texto e até 5 arquivos (imagem ou PDF, até 10 MB cada)
+// e abre o leitor de boleto e Pix. Não envia nada para o servidor.
+async function receberCompartilhado(req) {
+  try {
+    const fd = await req.formData();
+    await caches.delete(SHARE);
+    const c = await caches.open(SHARE);
+    const texto = ["title", "text", "url"].map((k) => fd.get(k)).filter((v) => typeof v === "string" && v).join("\n").slice(0, 4000);
+    const arquivos = fd.getAll("arquivos").filter((f) => f && typeof f === "object" && f.size > 0 && f.size <= 10 * 1024 * 1024 && /^(image\/|application\/pdf$)/.test(f.type)).slice(0, 5);
+    await Promise.all(arquivos.map((f, i) => c.put(`/compartilhar/arquivo-${i}`, new Response(f, { headers: { "content-type": f.type } }))));
+    await c.put("/compartilhar/meta", new Response(JSON.stringify({ texto, arquivos: arquivos.length, em: Date.now() }), { headers: { "content-type": "application/json" } }));
+    return Response.redirect(new URL("/app?tab=financeiro&acao=compartilhado", self.location.origin).href, 303);
+  } catch {
+    return Response.redirect(new URL("/app?tab=financeiro&acao=ler", self.location.origin).href, 303);
+  }
+}
+
 self.addEventListener("fetch", (event) => {
   const req = event.request;
-  if (req.method !== "GET") return;
   const url = new URL(req.url);
+  if (req.method === "POST" && url.origin === self.location.origin && url.pathname === "/compartilhar") {
+    event.respondWith(receberCompartilhado(req));
+    return;
+  }
+  if (req.method !== "GET") return;
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/auth/")) return;
 

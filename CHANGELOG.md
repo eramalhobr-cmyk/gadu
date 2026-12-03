@@ -1,6 +1,10 @@
 # GaDu · Changelog
 
 
+## 03/12/2026 · Mandar para o GaDu, atalhos e assinaturas (Claude Code)
+- **Desenvolvido:** atalhos no ícone do app instalado (Falar, Lançar gasto, Tomei o remédio, Lista de compras). "Compartilhar → GaDu" no Android abre o leitor de boleto e Pix: código de barras e linha digitável (boleto e conta de consumo, com dígitos conferidos), Pix copia e cola e QR (com CRC conferido). A leitura é no aparelho, sem IA, e a imagem não sai dele. O resultado vira conta a pagar (ou paga) no mês do vencimento, ou gasto no Pix. Botão "Ler boleto ou Pix" em Contas (colar ou foto). Painel "Assinaturas" em Contas: total por mês e por ano, aumento de preço e serviços do mesmo tipo, a partir das contas fixas e do dia a dia dos últimos 6 meses. Pergunta por voz "quanto gasto com assinaturas?". Sem migração e sem custo novo.
+- **Testado:** `npx tsc --noEmit`, `npm test` (unidade e integração, inclusive leitor de boleto/Pix com exemplos montados por uma implementação independente, assinaturas, Core, rota com isolamento entre pessoas e service worker do Compartilhar), `npm run build`; no navegador a 390 px com Supabase simulado: painel de assinaturas, leitura de linha digitável e gravação, atalhos de gasto, remédio e falar, Compartilhar pelo service worker; manifesto sem erro nem aviso de instalação.
+
 ## 03/12/2026 · UX-8 · telas mais enxutas (Claude Code)
 - **Desenvolvido:** correções da crítica de 03/12 (`docs/design/critica-2026-12-03.md`). Conversa sem caixa branca atrás do avatar; dica do Hoje certa no computador; sem "brapi" na tela; Hoje com um só convite do Google e números do mês recolhidos no celular; Financeiro com as abas logo abaixo do saldo e o resto em "Mais números do mês"; conta paga sem risco; Investimentos com um aviso só e o teste da regra recolhido; Configurações com "Uso de IA" e motores recolhidos; abas que rolam em vez de quebrar; frases novas em Mais.
 - **Testado:** `npx tsc --noEmit`, `npm test` (722 + 368), `npm run build`; capturas a 390 e 1440 px com dados fictícios, sem rolagem lateral. Altura no celular: Financeiro 3.166 → 1.589 px, Hoje 4.276 → 3.730 px, Investimentos 4.090 → 3.563 px.

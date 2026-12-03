@@ -46,3 +46,19 @@ export async function loadMes(db: SessionDb, userId: string, ano: number, mes: n
     configSalva: Boolean(config.data),
   };
 }
+
+/** Dados para as assinaturas: itens, valores e gastos dos últimos 6 meses (pode atravessar o ano). Mesmo cliente da sessão. */
+export async function loadAssinaturas(db: SessionDb, userId: string, ano: number, mes: number): Promise<{ itens: Item[]; meses: ItemMes[]; gastos: Gasto[] }> {
+  const anos = mes >= 6 ? [ano] : [ano - 1, ano];
+  const [itens, meses, gastos] = await Promise.all([
+    db.from("fin_itens").select(ITEM_COLS).eq("user_id", userId).order("ordem").limit(1000),
+    db.from("fin_item_meses").select(MES_COLS).eq("user_id", userId).in("ano", anos).limit(10000),
+    db.from("fin_gastos").select(GASTO_COLS).eq("user_id", userId).in("ano", anos).limit(20000),
+  ]);
+  for (const r of [itens, meses, gastos]) if (r.error) throw new Error("fin_leitura");
+  return {
+    itens: ((itens.data ?? []) as Record<string, unknown>[]).map(toItem),
+    meses: ((meses.data ?? []) as Record<string, unknown>[]).map(toItemMes),
+    gastos: ((gastos.data ?? []) as Record<string, unknown>[]).map(toGasto),
+  };
+}

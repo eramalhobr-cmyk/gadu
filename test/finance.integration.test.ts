@@ -33,6 +33,7 @@ const itemMes = await import(src("app/api/finance/itens/[id]/mes/route.ts"));
 const gastos = await import(src("app/api/finance/gastos/route.ts"));
 const gastoId = await import(src("app/api/finance/gastos/[id]/route.ts"));
 const config = await import(src("app/api/finance/config/route.ts"));
+const assinaturas = await import(src("app/api/finance/assinaturas/route.ts"));
 const { hojeSP } = await import(src("lib/finance/datas.ts"));
 
 const req = (path: string, method = "GET", body?: unknown) => new Request(`http://localhost${path}`, { method, headers: { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -60,6 +61,7 @@ const todas = (): [string, () => Promise<Response>][] => [
   ["DELETE gastos/id", () => gastoId.DELETE(req(`/api/finance/gastos/${ID_X}`, "DELETE"), ctx(ID_X))],
   ["GET config", () => config.GET()],
   ["PUT config", () => config.PUT(req("/api/finance/config", "PUT", { dia_restante: 5 }))],
+  ["GET assinaturas", () => assinaturas.GET()],
 ];
 
 test("sem sessão: TODAS as rotas respondem 401 e nada é consultado", async () => {
@@ -251,4 +253,19 @@ test("config: padrão 15 e 1 sem linha; só aceita receita/cartão da própria p
   assert.equal(store.fin_config.length, 1, "uma linha por pessoa");
   sessionUser = B;
   assert.equal((await J(await config.GET())).json.salva, false, "config de A não vaza para B");
+});
+
+test("GET assinaturas: só as da sessão; aumento detectado entre meses; sem IA", async () => {
+  const ant = HOJE.mes === 1 ? { ano: HOJE.ano - 1, mes: 12 } : { ano: HOJE.ano, mes: HOJE.mes - 1 };
+  const r1 = await J(await itens.POST(req("/api/finance/itens", "POST", { tipo: "despesa", nome: "Netflix", grupo: "Assinaturas", inicial: { ...ant, valor: 44.9 } })));
+  assert.equal(r1.status, 201);
+  assert.equal((await itemMes.PUT(req(`/api/finance/itens/${r1.json.item.id}/mes`, "PUT", { ano: HOJE.ano, mes: HOJE.mes, valor: 59.9 }), ctx(r1.json.item.id))).status, 200);
+  sessionUser = B;
+  assert.equal((await itens.POST(req("/api/finance/itens", "POST", { tipo: "despesa", nome: "Spotify de B", inicial: { ano: HOJE.ano, mes: HOJE.mes, valor: 21.9 } }))).status, 201);
+  sessionUser = A;
+  const r = await J(await assinaturas.GET());
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.json.assinaturas.itens.map((x: { nome: string }) => x.nome), ["Netflix"]);
+  assert.equal(r.json.assinaturas.totalMensal, 59.9);
+  assert.equal(r.json.assinaturas.aumentos[0].aumento.pct, 33);
 });

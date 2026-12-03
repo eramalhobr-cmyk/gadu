@@ -42,7 +42,7 @@ export function planFor(intent: Intent, over: Partial<Pick<Plan, "maxFacts" | "m
 }
 
 // ---- Finanças: intenções simples, sem IA ----
-export type FinanceKind = "resumo" | "contas" | "categoria" | "gasto";
+export type FinanceKind = "resumo" | "contas" | "categoria" | "gasto" | "assinaturas";
 /** `categoria`: categoria padrão reconhecida; `termo`: palavra livre (estabelecimento) quando a categoria não é conhecida. */
 /** `ano`: a pergunta é sobre o ano até hoje ("este ano", "no ano", "em 2026", "acumulado"). */
 export type FinanceIntent = { kind: FinanceKind; categoria?: string; termo?: string; ano?: true };
@@ -66,6 +66,8 @@ const RESUMO: RegExp[] = [
   /\b(resumo|balanco) (financeiro|do mes|das contas|dos gastos)\b/,
   /\bcomo estao (meus )?gastos\b/,
 ];
+/** "quanto gasto com assinaturas?", "quais assinaturas eu tenho?", "alguma assinatura aumentou?". */
+const ASSINATURAS = /\b(assinatura|assinaturas|streaming|streamings)\b/;
 const PREP = /\bquanto (?:eu )?(?:ja )?(?:gastei|gasto|foi gasto)\s+(?:com|em|no|na|nos|nas|de|do|da|pra|para)\s+(.+)$/;
 const FIM_TERMO = /\b(este|esse|neste|nesse|no|nesta|essa|esta|durante|hoje|ontem|agora|ate|desde|em|do|da|de)\b.*$/;
 
@@ -74,12 +76,13 @@ export function detectFinanceIntent(message: string): FinanceIntent | null {
   const t = norm(message.slice(0, 400));
   if (!t) return null;
   const r = detectFinanceBase(t);
-  return r && r.kind !== "gasto" && r.kind !== "contas" && ANO.test(t) ? { ...r, ano: true } : r;
+  return r && r.kind !== "gasto" && r.kind !== "contas" && r.kind !== "assinaturas" && ANO.test(t) ? { ...r, ano: true } : r;
 }
 
 function detectFinanceBase(t: string): FinanceIntent | null {
   // "quanto gastei em 2026?" é pergunta, não lançamento.
   if (!/^quanto\b/.test(t) && GASTO_REGISTRAR.some((r) => r.test(t))) return { kind: "gasto" };
+  if (ASSINATURAS.test(t)) return { kind: "assinaturas" };
   const m = PREP.exec(t);
   // "quanto gastei em 2026" / "no ano" fala do período, não de uma categoria.
   if (m && !/^(?:(?:o|este|esse) )?(?:ano|20\d\d)\b/.test(m[1].trim())) {
