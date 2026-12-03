@@ -100,6 +100,22 @@ Pedido do Eduardo: sugestão diária de comprar, vender ou manter. Só sugestão
 
 **Custo**: nenhum novo. A nota diária escrita pela IA (debate de analistas no método do TradingAgents) fica para depois do ok de custo do Eduardo.
 
+## Fase "Meus fundos" (Claude Code, 03/12/2026)
+
+Fundos de investimento, inclusive os do Itaú, com sugestão diária de aplicar mais, manter ou resgatar. Só sugestão, como nas ações.
+
+**Dados**: arquivos abertos da CVM, sem chave e sem custo. O cadastro (`registro_fundo_classe.zip`) dá nome, classe e situação; só entram classes FIF "Em Funcionamento Normal". O informe diário (`inf_diario_fi_AAAAMM.zip`) dá cota, patrimônio, captação, resgate e cotistas. Referência: CDI do Banco Central (SGS 12) e, para fundos de ações, o Ibovespa. O leitor dos ZIPs é próprio (`fundos/cvm.ts`): só o host da CVM, sem redirecionamento, teto de 40 MB por arquivo e 45 s. Nada da pessoa vai à CVM: o GaDu baixa o arquivo do mês inteiro e filtra aqui.
+
+**Banco**: tabela `invest_fundos` (migração `20261203120001_invest_fundos.sql`), um fundo por CNPJ por pessoa, até 20. RLS com `(select auth.uid())`. A pessoa só insere CNPJ, nome e classe, e o servidor confere tudo no cadastro da CVM (nome e classe vêm de lá, nunca do pedido). Sem UPDATE para a pessoa: as cotas só são gravadas pelo agendador.
+
+**Agendador**: `/api/cron/fundos` a cada 10 minutos, com `CRON_SECRET`. Em cada rodada baixa até 3 meses (cada mês uma vez para todos), do mais novo ao mais antigo, até completar 14 meses de histórico; depois só o mês corrente. Pula pessoas bloqueadas.
+
+**Análise** (`fundos/analise.ts`), quatro analistas que votam: Desempenho contra a referência em 3, 6 e 12 meses (40%), Consistência, meses acima da referência (25%), Risco, maior queda contra o limite da classe (20%), e Fluxo, captação líquida e cotistas (15%). Acima de 0,25 sugere aplicar mais; abaixo de -0,25, resgatar. Com menos de 63 cotas, "sem dados". Cota com mais de 10 dias também vira "sem dados".
+
+**Tela e voz**: aba "Meus fundos" em Investimentos (buscar por nome ou CNPJ, Acompanhar, Tirar com Desfazer, mini gráfico da cota), fundos nas Sugestões de hoje e no cartão do Hoje. Voz: "acompanha o fundo Itaú Privilège DI", "tira o fundo Verde", com cartão de confirmação (`invest_fundo_adicionar`, `invest_fundo_remover`). Fundo com termo bloqueado não aparece nem na busca.
+
+**Limites**: a análise é da classe do fundo (não da subclasse); não considera taxa de administração, imposto nem come-cotas; a cota da CVM chega com um ou dois dias de atraso. Interruptor `INVESTIMENTOS_FUNDOS_ENABLED=0`. Sem a migração, as rotas respondem "indisponível" e a aba some.
+
 ## Referências avaliadas
 
 - [Microsoft Qlib](https://github.com/microsoft/qlib), cerca de 50,5 mil estrelas na consulta de 25/11/2026. Plataforma MIT para experimentos e backtest quantitativo. Candidata a um processo de pesquisa separado depois da obtenção de séries ajustadas da B3.

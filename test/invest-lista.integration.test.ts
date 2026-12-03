@@ -352,7 +352,7 @@ function comCvm() {
   const anterior = globalThis.fetch;
   globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(String(input));
-    if (url.hostname === "dados.cvm.gov.br") { cvmPedidos.push(url.toString()); return new Response(zipDe("registro_classe.csv", CADASTRO)); }
+    if (url.hostname === "dados.cvm.gov.br") { cvmPedidos.push(url.toString()); return new Response(Buffer.from(zipDe("registro_classe.csv", CADASTRO))); }
     if (url.hostname === "api.bcb.gov.br") { cvmPedidos.push(url.toString()); return Response.json(Array.from({ length: 30 }, (_, i) => ({ data: `${String((i % 28) + 1).padStart(2, "0")}/11/2026`, valor: "0.05" }))); }
     return anterior(input, init);
   }) as typeof fetch;

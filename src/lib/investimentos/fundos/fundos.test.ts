@@ -229,7 +229,7 @@ test("atualizar: baixa cada mês uma vez, só da CVM, grava por id e dono, pula 
     const mes = url.match(/fi_(\d{6})\.zip/)![1];
     if (mes === "202612") return new Response("não", { status: 404 }); // arquivo do mês ainda não saiu
     const d = `${mes.slice(0, 4)}-${mes.slice(4)}-15`;
-    return new Response(zip({ [`inf_diario_fi_${mes}.csv`]: `${CAB}\nCLASSES - FIF;${A};;${d};0;${Number(mes.slice(4))};100;0;0;5\nCLASSES - FIF;${B};;${d};0;7;100;0;0;5` }));
+    return new Response(Buffer.from(zip({ [`inf_diario_fi_${mes}.csv`]: `${CAB}\nCLASSES - FIF;${A};;${d};0;${Number(mes.slice(4))};100;0;0;5\nCLASSES - FIF;${B};;${d};0;7;100;0;0;5` })));
   }) as typeof fetch;
   const r = await atualizarFundos(db, { consultar, agora, maxMeses: 3, bloqueados: new Set(["bloq"]) });
   assert.deepEqual(pedidos.map((u) => u.match(/fi_(\d{6})/)![1]), ["202612", "202611", "202610"], "cada mês uma vez, do mais novo");
