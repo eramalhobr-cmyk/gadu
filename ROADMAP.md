@@ -579,6 +579,10 @@ Tudo o que dá para fazer tocando no app precisa dar para fazer pela conversa. A
 - [ ] Teste no aparelho com o Eduardo e com uma pessoa não digital, com 5 tarefas: ver o dia, lançar um gasto por voz, criar um lembrete, concluir uma tarefa, achar o Financeiro. Medir toques até falar (hoje 3, meta 1) e onde a pessoa travou
 - [ ] Rodar junto o checklist do celular (docs/CHECKLIST_CELULAR.md)
 
+### UX-8 · Enxugar telas (crítica de 03/12/2026 em [docs/design/critica-2026-12-03.md](docs/design/critica-2026-12-03.md))
+- [ ] P0 só CSS e texto: palco da Conversa sem caixa branca; dica do Hoje certa no computador; tirar "brapi" da tela; "Perguntar ao GaDu" com cara de botão; frases de Dieta, Investimentos e 3D em Mais
+- [ ] P1 (pede o ok do Eduardo, muda layout): Hoje mais curto (um aviso do Google, botões com ação); Financeiro com abas logo abaixo do saldo e conta paga sem risco; Investimentos com um aviso e cartões simples; custos de IA só em Administração; abas sem quebra a 390 px
+
 ### UX-7 · Visual, navegação e palco de voz (aprovado pelo Eduardo em 23/11/2026, 14:06) · Cursor (Grok Bot)
 Proposta completa (17 itens), com o levantamento das skills de design no GitHub, na Page "GaDu: revisão de UX e proposta visual". Ordem combinada:
 - [x] **R1/R2 · Palco de voz:** avatar grande na tela de escuta (tela cheia no celular), Conversa do celular com avatar de até 190 px quando vazia ou em voz (encolhe ao digitar), palco maior no computador (340 → 420 px em voz), avatar animado no painel do assistente ao ouvir, pensar e falar; o avatar reage ao som real (medidor do microfone no computador, só com permissão já dada; trechos reconhecidos no celular; palavras faladas pela voz do aparelho) e volta à animação própria sem sinal
