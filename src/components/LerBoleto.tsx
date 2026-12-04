@@ -52,7 +52,7 @@ async function lerCompartilhado(): Promise<{ texto: string; arquivos: Blob[] }> 
 
 const MSG_NADA = "Não achei um boleto nem um Pix aqui. Cole a linha digitável (os números embaixo do código de barras) ou o Pix copia e cola.";
 
-export function LerBoleto({ compartilhado, contas, onFechar, onFeito }: { compartilhado: boolean; contas: Conta[]; onFechar: () => void; onFeito: (texto: string) => void }) {
+export function LerBoleto({ compartilhado, contas, onFechar, onFeito, onPdf }: { compartilhado: boolean; contas: Conta[]; onFechar: () => void; onFeito: (texto: string) => void; /** PDF (extrato ou boleto) vai para o leitor de extrato. */ onPdf?: (f: Blob) => void }) {
   const [texto, setTexto] = useState("");
   const [leitura, setLeitura] = useState<Leitura | null>(null);
   const [aviso, setAviso] = useState<string | null>(compartilhado ? "Lendo o que você compartilhou…" : null);
@@ -76,7 +76,10 @@ export function LerBoleto({ compartilhado, contas, onFechar, onFeito }: { compar
     if (r) return mostrar(r);
     let semLeitor = false;
     for (const f of arquivos) {
-      if (f.type === "application/pdf") { setAviso("PDF ainda não é lido sozinho. Abra o boleto, copie a linha digitável e cole aqui."); return; }
+      if (f.type === "application/pdf") {
+        if (onPdf) { onPdf(f); return; }
+        setAviso("PDF ainda não é lido sozinho. Abra o boleto, copie a linha digitável e cole aqui."); return;
+      }
       if (!f.type.startsWith("image/")) continue;
       const x = await lerImagem(f).catch(() => null);
       if (x === "sem-leitor") { semLeitor = true; continue; }

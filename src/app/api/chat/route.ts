@@ -32,6 +32,8 @@ import { blocoBusca, buscaSignificadoEnabled } from "@/lib/busca-significado";
 import { contextoDoChat } from "@/lib/busca-significado-servidor";
 import { agentAreas } from "@/lib/presets";
 import { contextBlock, extrasBlock, systemPrompt } from "@/lib/prompt";
+import { blocoAnexo, mensagemComAnexo } from "@/lib/anexos/conversa";
+import { anexosEnabled } from "@/lib/anexos/flag";
 import { AssistantContextSchema, contextLine } from "@/lib/assistant-context";
 import { supabaseServer } from "@/lib/supabase/server";
 import { collectAttention } from "@/lib/core/collect";
@@ -69,6 +71,13 @@ const Body = z.object({
   agentId: z.number().int().positive().nullable().optional(),
   // Assistente Universal: em que módulo e tela a pessoa está. Só um rótulo validado; não carrega dados nem amplia o acesso.
   context: AssistantContextSchema.nullable().optional(),
+  // Arquivo anexado, já lido e limpo por /api/anexos/ler (sem dado sensível). Só o texto vem; o arquivo nunca passa por aqui.
+  anexo: z.object({
+    nome: z.string().trim().min(1).max(120),
+    texto: z.string().max(12_500),
+    resumo: z.string().max(400).nullable().optional(),
+    extrato: z.boolean().optional(),
+  }).nullable().optional(),
 });
 
 // Eventos enviados ao app, um JSON por linha (NDJSON).
@@ -117,7 +126,8 @@ export async function POST(request: Request) {
       let custoResp = 0;
       try {
         // 1. Privacidade: dado sensível não sai daqui e nem é gravado.
-        if (isSensitive(message)) {
+        const anexo = anexosEnabled() ? parsed.data.anexo ?? null : null;
+        if (isSensitive(message) || (anexo && isSensitive(`${anexo.nome}\n${anexo.resumo ?? ""}\n${anexo.texto}`))) {
           send({ t: "notice", kind: "privacy", text: "Percebi um dado sensível nessa mensagem (documento, senha, dado bancário ou de saúde). Pela regra de privacidade, ele não vai para nenhuma IA externa, então não enviei. Pode reescrever sem esse dado?" });
           return;
         }
@@ -255,6 +265,12 @@ export async function POST(request: Request) {
         if ((spentBy.gateway ?? 0) >= budgets.gateway) skip.add("gateway");
         const name = String(profile.data?.display_name ?? "").split(" ")[0];
         const blocked: string[] = Array.isArray(profile.data?.settings?.blocked) ? profile.data.settings.blocked : [];
+        // Arquivo com termo bloqueado em Ajustes: o conteúdo não vai para a IA (a mensagem segue sem ele).
+        let anexoBlock = "";
+        if (anexo) {
+          if (blockedTerm(`${anexo.nome}\n${anexo.resumo ?? ""}\n${anexo.texto}`, blocked)) send({ t: "notice", kind: "privacy", text: "O arquivo cita um termo que você bloqueou em Ajustes, então não enviei o conteúdo dele para a IA." });
+          else anexoBlock = blocoAnexo(anexo, Boolean(anexo.extrato));
+        }
         const turns: ChatTurn[] = [];
         for (const m of (history.data ?? []).reverse()) {
           const role = m.role === "assistant" ? "assistant" : "user";
@@ -458,7 +474,7 @@ export async function POST(request: Request) {
             dietaBlock = "";
           }
         }
-        const context = contextBlock(name, memFor, (related.data ?? []) as { title: string; summary: string; updated_at: string }[]) + extras + (await semantic) + (busca ? blocoBusca((await busca).hits, { lembranca: (await busca).lembranca, blocked, conversaAtual: conversationId }) : "") + google + coreBlock + financeBlock + goalsBlock + comprasBlock + filhosBlock + salarioBlock + pesquisaBlock + listaBlock + dietaBlock + avisoFerramentas(agente) + (parsed.data.context ? contextLine(parsed.data.context) : "");
+        const context = contextBlock(name, memFor, (related.data ?? []) as { title: string; summary: string; updated_at: string }[]) + extras + (await semantic) + (busca ? blocoBusca((await busca).hits, { lembranca: (await busca).lembranca, blocked, conversaAtual: conversationId }) : "") + google + coreBlock + financeBlock + goalsBlock + comprasBlock + filhosBlock + salarioBlock + pesquisaBlock + listaBlock + dietaBlock + anexoBlock + avisoFerramentas(agente) + (parsed.data.context ? contextLine(parsed.data.context) : "");
         inputChars = system.length + context.length + turns.reduce((n, t) => n + t.content.length, 0);
         for await (const ev of routeChat({
           system,
@@ -492,7 +508,7 @@ export async function POST(request: Request) {
         // 6. Grava a conversa e as memórias propostas (sempre pendentes).
         const { body: answer, memories: proposals, reminders, tasks: taskProposals, events: eventProposals, gastos: gastoProposals, metas: metaProposals, acoes: acaoProposals } = splitMeta(full);
         await supabase.from("messages").insert([
-          { conversation_id: conversationId, role: "user", content: message },
+          { conversation_id: conversationId, role: "user", content: mensagemComAnexo(message, anexo?.nome ?? null) },
           {
             conversation_id: conversationId, role: "assistant", content: answer || "(sem resposta)", provider,
             input_tokens: (usage as { input: number } | null)?.input ?? null,

@@ -4,6 +4,18 @@
 
 Pedido do Eduardo: no mínimo 5 frentes em paralelo, cada uma até a publicação. Uma branch e um PR por frente, e só entra no `main` com o CI verde. O que mexe em banco ou custo espera aprovação antes de ir para produção.
 
+### Prioridade do Eduardo (04/12/2026): Anexar arquivo na conversa e importar extrato · PR #168 aberto, espera o merge do Eduardo
+Pedido: "anexar PDF, imagem ou outro arquivo em qualquer conversa com o Gadu, e ele ler, entender e usar no contexto da conversa, além de atualizar o Financeiro quando for extrato". Sem migração. A leitura de foto e PDF escaneado usa IA e fica **desligada** até o ok do custo.
+
+| Item | Situação |
+|---|---|
+| Por que "o botão de adicionar não faz nada": não existia anexo em nenhuma conversa nem importação de extrato (o "Adicionar" de Contas cria uma conta à mão; o "Foto do código" só lê código de barras). No celular emulado os dois botões respondem | diagnosticado |
+| Clipe na conversa e no assistente de qualquer tela: PDF, foto, CSV, OFX ou TXT; o texto entra no contexto da conversa (sem agência, conta, CPF, cartão nem chave Pix) e fica junto das próximas mensagens até tirar | desenvolvido (`Anexo.tsx`, `/api/anexos/ler`, `src/lib/anexos/*`, rota do chat) |
+| Extrato sem IA: PDF que o banco gera, CSV e OFX viram lista de gastos; duplicado (mesmo valor, data a até 1 dia) vem desmarcado; categoria pelas regras da pessoa e pelo estabelecimento, senão "a confirmar"; a pessoa toca em "Lançar" | desenvolvido (`ExtratoCard.tsx`, `extrato.ts`, `pdf-texto.ts`, `montar.ts`) |
+| Financeiro → "Importar extrato" (e PDF compartilhado do celular vai para o leitor de extrato) | desenvolvido (`ImportarExtrato.tsx`, `LerBoleto.tsx`) |
+| Leitura com IA de foto, print e PDF escaneado (`ANEXO_IA_ENABLED=1`, orçamento `vision`) | **pronta e desligada: espera o ok do Eduardo para o custo** (estimativa no HANDOFF de 04/12) |
+| Saldo do banco (âncora) e marcar contas fixas pagas pelo extrato (§6.2 passos 3 e 5) | planejado |
+
 ### Prioridade do Eduardo (03/12/2026): Mandar para o GaDu, atalhos e assinaturas · publicado (#165)
 Escolhidas pelo Eduardo entre 6 ideias novas ("Vamos priorizar os itens 2, 5 e 6"). Sem banco novo e sem IA paga.
 
@@ -669,7 +681,7 @@ Estágio: **publicada** em 22/11/2026 às 18:33 (Brasília), PR #30, merge `901e
 - [x] Especificação de referência: telas, modelo de dados, regras de cálculo, entrada pela conversa e deduplicação
 - [x] Base: tabelas `fin_*` com RLS, abas Contas e Dia a dia (PR #26, publicada em 22/11/2026)
 - [ ] Conversa: lançar e classificar por texto e voz, pendências "a confirmar", regras de classificação
-- [ ] Arquivos: print e PDF de extrato com deduplicação e saldo do banco
+- [ ] Arquivos: print e PDF de extrato com deduplicação e saldo do banco (extrato em PDF, CSV e OFX com deduplicação desenvolvido em 04/12; print por IA espera o ok do custo; saldo do banco planejado)
 - [ ] Caixa, Plano, Simulador e Ano
 
 ## Por último (combinado em 10/11)

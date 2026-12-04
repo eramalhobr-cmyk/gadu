@@ -262,3 +262,33 @@ test("conversa: interruptor desligado = sem cartão, sem bloco e sem ler as tabe
   assert.ok(!tablesRead.some((t) => t.startsWith("dieta_")));
   assert.doesNotMatch(ctx(), /DIETA/);
 });
+
+// ---- Anexo na conversa (04/12/2026) -------------------------------------------------------------------------------------
+async function chatCom(body: Record<string, unknown>): Promise<Ev[]> {
+  const res: Response = await chatPOST(new Request("http://localhost/api/chat", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }));
+  assert.equal(res.status, 200);
+  return (await res.text()).trim().split("\n").filter(Boolean).map((l) => JSON.parse(l) as Ev);
+}
+
+test("anexo: o texto do arquivo entra no contexto como dado; a gravação guarda só o nome", async () => {
+  await chatCom({ message: "Resuma este extrato.", anexo: { nome: "extrato.pdf", texto: "03/11 UBER -23,40\n05/11 PADARIA -12,00", resumo: null, extrato: true } });
+  assert.match(ctx(), /<<<ARQUIVO\n03\/11 UBER -23,40/);
+  assert.match(ctx(), /NÃO proponha gastos/);
+  const msgs = generic.messages ?? [];
+  assert.ok(!JSON.stringify(msgs).includes("PADARIA"), "o conteúdo do arquivo não é gravado");
+});
+
+test("anexo com dado sensível não vai para a IA; com termo bloqueado, vai a mensagem sem o arquivo", async () => {
+  const ev = await chatCom({ message: "O que é isso?", anexo: { nome: "x.txt", texto: "Agência 1234 Conta corrente 56789-0" } });
+  assert.ok(ev.some((e) => e.t === "notice" && e.kind === "privacy"));
+  assert.equal(providerCalls.length, 0);
+  const ev2 = await chatCom({ message: "O que é isso?", anexo: { nome: "x.txt", texto: "Relatório da Acme" } });
+  assert.ok(ev2.some((e) => e.t === "notice" && /bloqueou/.test(e.text ?? "")));
+  assert.ok(!ctx().toLowerCase().includes("acme"));
+  assert.ok(!ctx().includes("<<<ARQUIVO"));
+});
+
+test("anexo inválido (texto grande demais) é recusado pelo zod", async () => {
+  const res: Response = await chatPOST(new Request("http://localhost/api/chat", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ message: "oi", anexo: { nome: "a", texto: "x".repeat(13_000) } }) }));
+  assert.equal(res.status, 400);
+});

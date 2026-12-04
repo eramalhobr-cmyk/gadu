@@ -63,8 +63,12 @@ import { applyTheme, readTheme, type Theme } from "@/lib/theme";
 import { voiceLevel } from "@/lib/voice-level";
 import { startMicMeter } from "@/lib/mic-meter";
 import { cloudMicMessage, cloudMicOff } from "@/lib/errors";
+import { lerAnexo, type AnexoLido } from "@/lib/anexos/cliente";
+import type { ExtratoProposto } from "@/lib/anexos/montar";
+import { AnexoBotao, AnexoChip } from "./Anexo";
+import { ExtratoCard } from "./ExtratoCard";
 
-export type Msg = { id: string; role: "user" | "assistant" | "notice" | "action"; content: string; /** Texto a reenviar pelo botão "Tentar de novo" (erro do chat). */ retry?: string; via?: string; link?: { href: string; label: string }; action?: ChatAction; sources?: SourcesData };
+export type Msg = { id: string; role: "user" | "assistant" | "notice" | "action" | "extrato"; content: string; /** Extrato lido de um arquivo anexado: cartão para conferir e lançar. */ extrato?: { nome: string; dados: ExtratoProposto }; /** Texto a reenviar pelo botão "Tentar de novo" (erro do chat). */ retry?: string; via?: string; link?: { href: string; label: string }; action?: ChatAction; sources?: SourcesData };
 
 const DEFAULT_MORNING = "https://open.spotify.com/search/Update%20Di%C3%A1rio/podcasts";
 const QUICK = ["Começar o dia", "Como está minha agenda hoje?", "Tenho e-mails importantes?"];
@@ -126,6 +130,8 @@ export function GaduApp(props: {
   admin: boolean;
   /** FINANCE_ENABLED: false esconde a tela Financeiro e o módulo na navegação. */
   financeEnabled: boolean;
+  /** Anexar arquivo na conversa (ANEXOS_ENABLED). */
+  anexosEnabled?: boolean;
   /** GOALS_ENABLED: false esconde a tela Metas, o módulo na navegação e o resumo do Hoje. */
   goalsEnabled: boolean;
   listaComprasEnabled: boolean;
@@ -184,6 +190,11 @@ export function GaduApp(props: {
   const [messages, setMessages] = useState<Msg[]>(props.initialMessages);
   const [conversationId, setConversationId] = useState<number | null>(props.initialConversationId);
   const [draft, setDraft] = useState("");
+  // Arquivo anexado: fica junto das próximas mensagens até a pessoa tirar (ou começar outra conversa).
+  const [anexo, setAnexo] = useState<(AnexoLido & { mostrado?: boolean }) | null>(null);
+  const [anexoBusy, setAnexoBusy] = useState(false);
+  const anexoRef = useRef(anexo);
+  anexoRef.current = anexo;
   const [busy, setBusy] = useState(false);
   const [mode, setMode] = useState<FaceMode>("idle");
   const [listening, setListening] = useState(false);
@@ -372,7 +383,8 @@ export function GaduApp(props: {
     if (voice && prefsRef.current.voice) speaker?.announce(spokenFailure(f));
   }, [speaker]);
   const send = useCallback(async (text: string, opts: { voice?: boolean } = {}) => {
-    const message = text.trim();
+    const anexoAtual = anexoRef.current;
+    const message = text.trim() || (anexoAtual ? (anexoAtual.extrato ? "Resuma este extrato." : "O que tem neste arquivo?") : "");
     if (message && (confirmStage.current !== null || confirmQ.current.length)) confirmFns.current.cancel();
     // "Desfaz": desfaz a última ação enquanto o aviso "Feito · Desfazer" está à mão. Sem modelo e sem custo.
     if (message && parseUndoCommand(message) && undoBus.active) {
@@ -507,9 +519,12 @@ export function GaduApp(props: {
     setDraft("");
     setBusy(true);
     setMode("thinking");
-    const userMsg: Msg = { id: crypto.randomUUID(), role: "user", content: message };
+    const userMsg: Msg = { id: crypto.randomUUID(), role: "user", content: anexoAtual ? `${message}\nAnexo: ${anexoAtual.nome}` : message };
     const botId = crypto.randomUUID();
-    setMessages((ms) => [...ms, userMsg]);
+    // Extrato: o cartão para conferir e lançar aparece uma vez, logo depois da mensagem.
+    const cartaoExtrato: Msg[] = anexoAtual?.extrato && !anexoAtual.mostrado ? [{ id: crypto.randomUUID(), role: "extrato", content: anexoAtual.nome, extrato: { nome: anexoAtual.nome, dados: anexoAtual.extrato } }] : [];
+    if (cartaoExtrato.length) setAnexo((a) => (a ? { ...a, mostrado: true } : a));
+    setMessages((ms) => [...ms, userMsg, ...cartaoExtrato]);
     const ctrl = new AbortController();
     abortRef.current = ctrl;
     let answer = "";
@@ -535,7 +550,7 @@ export function GaduApp(props: {
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ message, conversationId, context: contextOf(tabRef.current), projectId: !conversationId && target?.kind === "project" ? target.id : null, agentId: !conversationId && target?.kind === "agent" ? target.id : null }),
+        body: JSON.stringify({ message, conversationId, context: contextOf(tabRef.current), anexo: anexoAtual ? { nome: anexoAtual.nome, texto: anexoAtual.texto, resumo: anexoAtual.resumo, extrato: Boolean(anexoAtual.extrato) } : null, projectId: !conversationId && target?.kind === "project" ? target.id : null, agentId: !conversationId && target?.kind === "agent" ? target.id : null }),
         signal: ctrl.signal,
       });
       if (res.status === 401) { window.location.href = "/login"; return; }
@@ -960,6 +975,18 @@ export function GaduApp(props: {
     setMessages([]);
     setMode("idle");
     setTarget(next);
+    setAnexo(null);
+  }
+
+  /** Anexar arquivo: lê no servidor (sem guardar) e deixa pronto para ir com a próxima mensagem. */
+  async function anexar(f: File) {
+    if (anexoBusy) return;
+    setAnexoBusy(true);
+    const r = await lerAnexo(f, draft);
+    setAnexoBusy(false);
+    if (!r.ok) { setMessages((ms) => [...ms, { id: crypto.randomUUID(), role: "notice", content: r.message }]); return; }
+    setAnexo(r.anexo);
+    document.getElementById(window.innerWidth >= 1024 && showAssist ? "assist-msg" : "msg")?.focus();
   }
 
   /** Nova conversa sobre um projeto ou com um agente. */
@@ -1280,6 +1307,7 @@ export function GaduApp(props: {
                 )}
                 {messages.map((m) =>
                   m.role === "user" ? <div key={m.id} className="bub u">{m.content}</div>
+                  : m.role === "extrato" && m.extrato ? <ExtratoCard key={m.id} nome={m.extrato.nome} extrato={m.extrato.dados} />
                   : m.role === "action" && m.action ? <ActionCard key={m.id} a={m.action} st={cards[m.id]} onConfirm={() => void cardOp(m.id, m.action!, "confirm")} onDiscard={() => void cardOp(m.id, m.action!, "discard")} onUndo={() => void cardOp(m.id, m.action!, "undo")} onOpen={setTab} />
                   : m.role === "notice" ? (
                     <div key={m.id} className="notice" role="status">
@@ -1292,15 +1320,17 @@ export function GaduApp(props: {
               </div>
               <form className="chat-form" onSubmit={(e) => { e.preventDefault(); void send(draft); }}>
                 {listening && <div className="listening-bar" role="status"><span className="dot-rec" aria-hidden="true" />{transcrevendo ? "Transcrevendo…" : "Escutando… fale e eu escrevo aqui."}<button type="button" className="link-btn" onClick={micClick}>Parar</button></div>}
+                <AnexoChip anexo={anexo} busy={anexoBusy} onTirar={() => setAnexo(null)} />
                 <div className="chat-box">
                   <button type="button" className={`round ${listening ? "on" : busy || mode === "speaking" ? "" : "idle"}`} onClick={micClick} aria-label={listening ? "Parar de ouvir" : busy || mode === "speaking" ? "Parar resposta" : "Falar"} aria-pressed={listening}>
                     <Icon name={(busy || mode === "speaking") && !listening ? "stop" : "mic"} />
                   </button>
+                  {props.anexosEnabled && <AnexoBotao busy={anexoBusy} onArquivo={(f) => void anexar(f)} />}
                   <label className="sr" htmlFor="msg">Mensagem</label>
-                  <textarea id="msg" rows={1} value={draft} placeholder={listening ? "Escutando…" : "Escreva ou fale com o GaDu"} maxLength={4000} autoComplete="off" autoCapitalize="sentences"
+                  <textarea id="msg" rows={1} value={draft} placeholder={listening ? "Escutando…" : anexo ? "Pergunte sobre o arquivo" : "Escreva ou fale com o GaDu"} maxLength={4000} autoComplete="off" autoCapitalize="sentences"
                     onChange={(e) => setDraft(e.target.value)}
                     onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && window.innerWidth > 900) { e.preventDefault(); void send(draft); } }} />
-                  <button type="submit" className="round pri" aria-label="Enviar" disabled={busy || !draft.trim()}><Icon name="send" /></button>
+                  <button type="submit" className="round pri" aria-label="Enviar" disabled={busy || anexoBusy || (!draft.trim() && !anexo)}><Icon name="send" /></button>
                 </div>
               </form>
             </section>
@@ -1333,7 +1363,7 @@ export function GaduApp(props: {
         {view === "compras" && props.comprasEnabled && <ComprasPage />}
         {view === "filhos" && props.agendaFilhosEnabled && <FilhosPage />}
         {view === "dieta" && props.dietaEnabled && <DietaPage abrirDoses={acao === "dose"} onAcao={() => setAcao(null)} />}
-        {view === "financeiro" && props.financeEnabled && <FinanceiroPage acao={acao === "dose" ? null : acao} onAcao={() => setAcao(null)} />}
+        {view === "financeiro" && props.financeEnabled && <FinanceiroPage acao={acao === "dose" ? null : acao} onAcao={() => setAcao(null)} anexos={Boolean(props.anexosEnabled)} />}
         {view === "metas" && props.goalsEnabled && <MetasPage onAsk={(q) => { if (q.endsWith(" ")) { setDraft(q); openAssist(true); } else { speaker?.unlock(); openAssist(true); void send(q); } }} onOpenTasks={() => setTab("tarefas")} />}
         {view && isOverview(view) && <ModulePage id={moduleOf(view).id} onOpen={setTab} />}
         {view === "memoria" && <MemoryPage blocked={props.initialBlocked} onChange={refreshPending} onOpenConversation={openConversation} />}
@@ -1351,6 +1381,7 @@ export function GaduApp(props: {
         cards={cards} onCard={(id, a, op) => void cardOp(id, a, op)}
         open={showAssist} width={assistW} onResizeStart={startResize} onResizeStep={stepAssistW} context={contextOf(tab)} messages={messages} draft={draft} mode={mode} listening={listening} busy={busy} voiceOk={voiceOk}
         onDraft={setDraft} onSend={(t) => { speaker?.unlock(); void send(t); }} onMic={micClick} onStop={stop}
+        anexo={props.anexosEnabled ? { atual: anexo, busy: anexoBusy, onArquivo: (f) => void anexar(f), onTirar: () => setAnexo(null) } : null}
         onClose={() => openAssist(false)}
         onOpenView={(v) => { openAssist(false); setTab(v); }} onOpenConversation={() => { openAssist(false); setTab("conversa"); }} onNew={() => newConversation()}
       />

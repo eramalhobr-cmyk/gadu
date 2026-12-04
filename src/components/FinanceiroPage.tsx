@@ -3,6 +3,7 @@
 import { MSG, loadFailed } from "@/lib/errors";
 import { FinAssinaturas } from "./FinAssinaturas";
 import { LerBoleto } from "./LerBoleto";
+import { ImportarExtrato } from "./ImportarExtrato";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { formatBRL, formatBRLRound } from "@/lib/finance/money";
 import type { ItemComMes } from "@/lib/finance/month";
@@ -37,7 +38,7 @@ const br = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 /** `acao` vem dos atalhos do app instalado e do Compartilhar: "gasto" abre o lançamento, "compartilhado" lê o que chegou, "ler" abre o leitor. */
 export type FinAcao = "gasto" | "compartilhado" | "ler";
 
-export function FinanceiroPage({ acao, onAcao }: { acao?: FinAcao | null; onAcao?: () => void } = {}) {
+export function FinanceiroPage({ acao, onAcao, anexos = false }: { acao?: FinAcao | null; onAcao?: () => void; anexos?: boolean } = {}) {
   const hoje = todayKey();
   const [ano, setAno] = useState(Number(hoje.slice(0, 4)));
   const [mes, setMes] = useState(Number(hoje.slice(5, 7)));
@@ -45,7 +46,9 @@ export function FinanceiroPage({ acao, onAcao }: { acao?: FinAcao | null; onAcao
   const [data, setData] = useState<Payload | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [toast, setToast] = useState<{ text: string; err?: boolean } | null>(null);
-  const [leitor, setLeitor] = useState<null | "colar" | "compartilhado">(null);
+  const [leitor, setLeitor] = useState<null | "colar" | "compartilhado" | "extrato">(null);
+  // PDF que chegou pelo Compartilhar (o leitor de boleto passa para o de extrato).
+  const [pdfCompartilhado, setPdfCompartilhado] = useState<Blob | null>(null);
 
   const load = useCallback(async () => {
     const r = await api(`/api/finance/resumo?ano=${ano}&mes=${mes}`);
@@ -55,6 +58,12 @@ export function FinanceiroPage({ acao, onAcao }: { acao?: FinAcao | null; onAcao
     setData(r.json as unknown as Payload);
   }, [ano, mes]);
   useEffect(() => { setData(null); void load(); }, [load]);
+  // Gastos lançados pelo cartão de extrato da conversa: recarrega o mês aberto.
+  useEffect(() => {
+    const on = () => void load();
+    window.addEventListener("gadu:financeiro-mudou", on);
+    return () => window.removeEventListener("gadu:financeiro-mudou", on);
+  }, [load]);
 
   const say = (text: string, err = false) => { setToast({ text, err }); window.setTimeout(() => setToast(null), 4000); };
   /** Executa uma gravação, avisa o resultado e recarrega. */
@@ -108,9 +117,15 @@ export function FinanceiroPage({ acao, onAcao }: { acao?: FinAcao | null; onAcao
             </div>
             {tab === "contas"
               ? <div role="tabpanel" id="pn-contas" aria-labelledby="tab-contas" className="stack">
-                {leitor
-                  ? <LerBoleto compartilhado={leitor === "compartilhado"} contas={data.itens.filter((i) => i.tipo === "despesa").map((i) => ({ id: i.id, nome: i.nome }))} onFechar={() => setLeitor(null)} onFeito={(t) => { setLeitor(null); say(t); void load(); }} />
-                  : <button className="btn" onClick={() => setLeitor("colar")}>Ler boleto ou Pix</button>}
+                {leitor === "extrato"
+                  ? <ImportarExtrato inicial={pdfCompartilhado} onFechar={() => { setLeitor(null); setPdfCompartilhado(null); }} onFeito={(t) => { say(t); void load(); }} />
+                  : leitor
+                  ? <LerBoleto compartilhado={leitor === "compartilhado"} contas={data.itens.filter((i) => i.tipo === "despesa").map((i) => ({ id: i.id, nome: i.nome }))} onFechar={() => setLeitor(null)} onFeito={(t) => { setLeitor(null); say(t); void load(); }}
+                      onPdf={anexos ? (f) => { setPdfCompartilhado(f); setLeitor("extrato"); } : undefined} />
+                  : <div className="form-actions">
+                      <button className="btn" onClick={() => setLeitor("colar")}>Ler boleto ou Pix</button>
+                      {anexos && <button className="btn" onClick={() => setLeitor("extrato")}><Icon name="clip" size={18} />Importar extrato</button>}
+                    </div>}
                 {data.fixos && data.fixos.itens.length > 0 && <LancarFixos fixos={data.fixos} run={run} />}<Contas data={data} ano={ano} mes={mes} run={run} /><FinAssinaturas versao={data} />{data.registro && <Registro versao={data} />}<ConfigPanel data={data} run={run} /></div>
               : tab === "dia"
                 ? <div role="tabpanel" id="pn-dia" aria-labelledby="tab-dia" className="stack"><DiaADia data={data} ano={ano} mes={mes} isAtual={isAtual} run={run} /></div>
