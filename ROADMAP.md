@@ -4,7 +4,7 @@
 
 Pedido do Eduardo: no mínimo 5 frentes em paralelo, cada uma até a publicação. Uma branch e um PR por frente, e só entra no `main` com o CI verde. O que mexe em banco ou custo espera aprovação antes de ir para produção.
 
-### Prioridade do Eduardo (04/12/2026): Anexar arquivo na conversa e importar extrato · PR aberto, espera o merge do Eduardo
+### Prioridade do Eduardo (04/12/2026): Anexar arquivo na conversa e importar extrato · PR #168 aberto, espera o merge do Eduardo
 Pedido: "anexar PDF, imagem ou outro arquivo em qualquer conversa com o Gadu, e ele ler, entender e usar no contexto da conversa, além de atualizar o Financeiro quando for extrato". Sem migração. A leitura de foto e PDF escaneado usa IA e fica **desligada** até o ok do custo.
 
 | Item | Situação |
