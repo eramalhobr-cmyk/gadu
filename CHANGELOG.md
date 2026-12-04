@@ -1,8 +1,9 @@
 # GaDu · Changelog
 
-## 04/12/2026 · Anexar arquivo na conversa e importar extrato (Claude Code, #168, PR aberto)
+## 04/12/2026 · Anexar arquivo na conversa e importar extrato (Claude Code, #168, publicado)
 - **Desenvolvido:** clipe na conversa e no assistente de qualquer tela para anexar PDF, foto, CSV, OFX ou TXT. O GaDu lê o arquivo e usa o texto na resposta; agência, conta, CPF, cartão e chave Pix saem antes de ir para a IA, e o arquivo não fica guardado. Extrato da conta ou fatura em PDF do banco, CSV ou OFX vira uma lista de gastos para conferir: o que já foi lançado vem desmarcado, a categoria sai das suas regras ou do nome do estabelecimento, e o resto entra em Outros "a confirmar". "Importar extrato" no Financeiro faz o mesmo, e um PDF compartilhado do celular vai para ele. Foto e PDF escaneado precisam de IA: prontos, mas desligados até o ok do custo. Sem migração.
 - **Testado:** `npx tsc --noEmit`, `npm test` (748 de unidade e 379 de integração, com 13 testes novos de leitura de extrato, PDF, privacidade e saída da IA, 5 da rota com isolamento entre pessoas e 3 do anexo na conversa), `npm run build`; no navegador a 390 px com Supabase simulado: anexar um PDF de extrato gerado pelo Chromium, cartão com 4 gastos, "Lançar" gravando 4 gastos com origem `extrato`, "Importar extrato" com CSV no Financeiro e o aviso de foto sem IA; sem rolagem lateral.
+- **Publicado:** PR #168, merge `327dec6`, CI verde; deploy de produção READY. Em produção: CSS novo servido, `/api/anexos/ler` e `/api/chat` sem sessão respondem 401. `ANEXO_IA_ENABLED` segue desligado (custo não aprovado). Falta validar com extrato real e no aparelho.
 
 ## 03/12/2026 · UX-8: aviso único em Investimentos (Codex)
 - Desenvolvido: um aviso e um botão de nova tentativa para falhas de mercado em Sugestões, Sinais e Variação por pregões. As áreas que responderam seguem visíveis. Sem alteração no cálculo ou nos dados. Teste de recuperação com login incluído.
