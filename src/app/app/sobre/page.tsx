@@ -109,7 +109,7 @@ export default async function Sobre() {
         <div className="navmap2">
           {[
             ["Metas · Beta", "Metas por número, percentual, marcos ou tarefas, com prazo, ritmo e progresso só com registros; perguntas e registros pela conversa, com a sua confirmação. Conquistas, recomendações e metas compartilhadas ainda não existem."],
-            ["Financeiro · Beta", "Contas do mês e gastos do dia a dia, com perguntas e lançamentos pela conversa. Print, extrato e caixa ainda não existem."],
+            ["Financeiro · Beta", "Contas do mês e gastos do dia a dia, com perguntas e lançamentos pela conversa. Extrato em PDF, CSV ou OFX já entra; foto e caixa ainda não."],
             ["Casa Inteligente · Planejado", "GaDu Casa: luzes, tomadas, climatização e cenas, com confirmação. Ainda não existe."],
             ["Inteligência integrada · Planejado", "Relacionar dados entre módulos com permissões e auditoria. Hoje o GaDu usa só o contexto da tela (Beta)."],
           ].map(([t, d]) => <div key={t} className={`nm ${t.includes("Planejado") ? "soon" : ""}`}><b>{t}</b><span>{d}</span></div>)}

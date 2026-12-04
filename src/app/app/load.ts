@@ -5,6 +5,7 @@ import type { Msg } from "@/components/GaduApp";
 import { cookies } from "next/headers";
 import { parseView } from "@/lib/modules";
 import { financeEnabled } from "@/lib/finance/flag";
+import { anexosEnabled } from "@/lib/anexos/flag";
 import { listaComprasEnabled } from "@/lib/lista-compras/flag";
 import { comprasEnabled } from "@/lib/compras/flag";
 import { agendaFilhosEnabled } from "@/lib/filhos/flag";
@@ -58,6 +59,7 @@ export async function loadApp({ google, tab, start, acao }: AppParams = {}) {
       // FINANCE_ENABLED=0 e GOALS_ENABLED=0 escondem a tela: o endereço ?tab=financeiro (ou metas) volta para o Hoje.
       initialView: (() => { const v = parseView(tab, access.admin); return ((v === "financeiro" && !financeEnabled()) || (v === "metas" && !goalsEnabled()) || (v === "lista_compras" && !listaComprasEnabled()) || (v === "compras" && !comprasEnabled()) || (v === "filhos" && !agendaFilhosEnabled()) || (v === "dieta" && !dietaEnabled()) ? null : v) ?? (google ? "conversa" : "hoje"); })(),
       financeEnabled: financeEnabled(),
+      anexosEnabled: anexosEnabled(),
       goalsEnabled: goalsEnabled(),
       listaComprasEnabled: listaComprasEnabled(),
       comprasEnabled: comprasEnabled(),

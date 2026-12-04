@@ -12,6 +12,9 @@ import { Icon } from "./ui";
 import type { Msg } from "./GaduApp";
 import { contextLabel, type AssistantContext } from "@/lib/assistant-context";
 import { moduleOf } from "@/lib/modules";
+import type { AnexoLido } from "@/lib/anexos/cliente";
+import { AnexoBotao, AnexoChip } from "./Anexo";
+import { ExtratoCard } from "./ExtratoCard";
 
 /** Sugestões por tela. Só para o que existe: módulo planejado não oferece ações. */
 const SUGGEST: Partial<Record<AssistantContext["view"], string[]>> = {
@@ -51,6 +54,8 @@ export function Assistant(props: {
   /** Confirmação falada: comandos para os cartões e o aviso de volta. */
   cards: Record<string, CardState>;
   onCard: (id: string, a: ChatAction, op: "confirm" | "discard" | "undo") => void;
+  /** Arquivo anexado (o mesmo da tela Conversa). null = anexo desligado. */
+  anexo?: { atual: AnexoLido | null; busy: boolean; onArquivo: (f: File) => void; onTirar: () => void } | null;
 }) {
   const log = useRef<HTMLDivElement>(null);
   // Celular: modo rápido mostra só as últimas trocas; o histórico inteiro fica na tela Conversa.
@@ -133,6 +138,7 @@ export function Assistant(props: {
           </div>
         ) : shown.map((m) =>
           m.role === "user" ? <div key={m.id} className="bub u">{m.content}</div>
+          : m.role === "extrato" && m.extrato ? <ExtratoCard key={m.id} nome={m.extrato.nome} extrato={m.extrato.dados} />
           : m.role === "action" && m.action ? <ActionCard key={m.id} a={m.action} st={props.cards[m.id]} onConfirm={() => props.onCard(m.id, m.action!, "confirm")} onDiscard={() => props.onCard(m.id, m.action!, "discard")} onUndo={() => props.onCard(m.id, m.action!, "undo")} onOpen={props.onOpenView} />
           : m.role === "notice" ? (
             <div key={m.id} className="notice" role="status">
@@ -146,11 +152,13 @@ export function Assistant(props: {
 
       <form className="assist-composer" onSubmit={(e) => { e.preventDefault(); props.onSend(props.draft); }}>
         {props.listening && <div className="listening-bar" role="status"><span className="dot-rec" aria-hidden="true" />Escutando… o texto aparece no campo para você revisar.</div>}
+        {props.anexo && <AnexoChip anexo={props.anexo.atual} busy={props.anexo.busy} onTirar={props.anexo.onTirar} />}
         <div className="assist-row">
           <button type="button" className={`round ${props.listening ? "on" : ""}`} onClick={active && !props.listening ? props.onStop : props.onMic} aria-pressed={props.listening}
             aria-label={props.listening ? "Parar de ouvir" : active ? "Parar resposta" : "Falar"} title={props.voiceOk ? undefined : "Este navegador não reconhece voz"}>
             <Icon name={active && !props.listening ? "stop" : "mic"} />
           </button>
+          {props.anexo && <AnexoBotao busy={props.anexo.busy} onArquivo={props.anexo.onArquivo} />}
           <label className="sr" htmlFor="assist-msg">Mensagem para o GaDu</label>
           <textarea
             id="assist-msg" className="field" rows={1} maxLength={4000} enterKeyHint="send" autoComplete="off" autoCapitalize="sentences"
@@ -159,7 +167,7 @@ export function Assistant(props: {
             onChange={(e) => props.onDraft(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); props.onSend(props.draft); } }}
           />
-          <button type="submit" className="round pri" aria-label="Enviar" disabled={props.busy || !props.draft.trim()}><Icon name="send" /></button>
+          <button type="submit" className="round pri" aria-label="Enviar" disabled={props.busy || Boolean(props.anexo?.busy) || (!props.draft.trim() && !props.anexo?.atual)}><Icon name="send" /></button>
         </div>
       </form>
     </aside>

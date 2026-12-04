@@ -12,7 +12,7 @@ export const ROTULO_TIPO: Record<Tipo, string> = {
   transcribe: "Transcrição",
   speech: "Voz natural",
   embed: "Busca por significado",
-  vision: "Foto do prato",
+  vision: "Fotos e arquivos (IA)",
 };
 
 /** Linha de usage_events (só as colunas que a tela usa). Para transcribe, input_tokens = segundos de áudio. */

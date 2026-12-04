@@ -70,3 +70,27 @@
 
 /* UX-8: com exatamente 3 números, uma linha só (em vez de 2 + 1 sozinho). */
 @media (max-width: 420px) { .gkpi-row:has(> :nth-child(3):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* ---------- Anexo na conversa e extrato (04/12/2026) ---------- */
+.anexo-btn { cursor: pointer; position: relative; color: var(--muted, inherit); }
+.anexo-btn:focus-within { outline: 2px solid var(--sig); outline-offset: 2px; }
+.anexo-btn.busy { opacity: 0.5; pointer-events: none; }
+.anexo-chip { display: flex; align-items: center; gap: var(--s-2); margin: 0 0 var(--s-2); padding: 6px 10px; border: 1px solid var(--line-2); border-radius: 999px; font-size: var(--fs-sm, 14px); max-width: 100%; }
+.anexo-chip .grow { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.anexo-chip .link-btn { min-height: 32px; min-width: 32px; display: grid; place-items: center; }
+.extrato-card { display: flex; flex-direction: column; gap: var(--s-2); padding: var(--s-3); }
+.extrato-card .extrato-top { margin: 0; }
+.extrato-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.extrato-lista li { display: flex; flex-direction: column; gap: 4px; padding: var(--s-2) 0; border-bottom: 1px solid var(--line); }
+.extrato-lista li:last-child { border-bottom: 0; }
+.extrato-lista li.dup { opacity: 0.7; }
+.extrato-l { display: flex; align-items: center; gap: var(--s-2); min-height: 44px; cursor: pointer; }
+.extrato-l input { width: 22px; height: 22px; flex: none; }
+.extrato-l .grow { min-width: 0; display: flex; flex-direction: column; }
+.extrato-l .t { overflow-wrap: anywhere; }
+.extrato-l .s { font-size: var(--fs-sm, 13px); color: var(--muted, inherit); opacity: 0.8; }
+.extrato-cat { margin-left: 30px; min-height: 40px; max-width: calc(100% - 30px); }
+@media (max-width: 1023px) {
+  /* Com o teclado fechado o microfone do campo some (UX-7 R3); o clipe fica, porque é a única forma de anexar. */
+  .chat-box:not(:focus-within) .anexo-btn + label + textarea { padding-left: 8px; }
+}
