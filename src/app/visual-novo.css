@@ -1,0 +1,97 @@
+/* GaDu · Visual novo "HUD vivo" (22/12/2026). Pedido do Eduardo: manter a base do tema clássico (ele gosta da Conversa
+   no escuro) e deixar mais moderno e interativo, com elementos em volta da imagem do GaDu que mostrem que ele está
+   ouvindo, pensando e conversando. A imagem continua no centro.
+   Tudo aqui vale só com :root[data-visual="novo"]; com "classico" o tema JARVIS fica exatamente como era.
+   O HUD (src/components/HudVivo.tsx) tem: mira nos cantos, régua externa, medidores de voz nas laterais, anel de arcos,
+   anel segmentado, varredura e órbita (pensando) e o espectro que nasce na borda do avatar e sobe com a voz real (--lvl).
+   Para reverter: Configurações > Visual > Clássico (no aparelho), VISUAL_PADRAO=classico (para todos) ou reverter o PR. */
+
+/* Opções do cartão Visual (vale nos dois visuais). */
+.vis-opts { grid-template-columns: repeat(2, 1fr); }
+
+/* O HUD só existe no visual novo. */
+.hudv { display: none; }
+
+:root[data-visual="novo"] .hudv {
+  display: block; position: absolute; inset: -34%; z-index: 2; pointer-events: none; color: var(--hud);
+  --vel-seg: 60s; --vel-arcos: 90s; --vel-sweep: 2.4s; --spec: var(--hud);
+}
+:root[data-visual="novo"] .hudv svg { width: 100%; height: 100%; overflow: visible; display: block; }
+:root[data-visual="novo"] .hudv :is(line, path, circle) { fill: none; stroke: currentColor; }
+
+/* Os anéis do clássico dão lugar ao HUD (que já tem os seus). */
+:root[data-visual="novo"] :is(.chat-ava, .greet-ava)::before { display: none; }
+:root[data-visual="novo"] :is(.chat-ava, .greet-ava)::after { inset: -6%; border-width: 1px; opacity: 0.5; animation-duration: 30s; }
+
+/* Peças */
+:root[data-visual="novo"] .hv-mira path { stroke-width: 1.5; opacity: 0.55; }
+:root[data-visual="novo"] .hv-ticks line { stroke-width: 1; opacity: 0.35; }
+:root[data-visual="novo"] .hv-ticks line:nth-child(5n + 1) { opacity: 0.7; stroke: var(--amb); }
+:root[data-visual="novo"] .hv-gauge-bg { stroke-width: 3; opacity: 0.14; }
+:root[data-visual="novo"] .hv-gauge { stroke-width: 3; stroke: var(--spec); stroke-dasharray: 100; stroke-dashoffset: calc(100 - var(--lvl, 0) * 100); transition: stroke-dashoffset 80ms linear; filter: drop-shadow(0 0 3px var(--hud-glow)); }
+:root[data-visual="novo"] .hv-lbl, :root[data-visual="novo"] .hv-num { fill: currentColor; stroke: none; font: 600 7px var(--mono); letter-spacing: 0.18em; opacity: 0.75; }
+:root[data-visual="novo"] .hv-num { font-size: 9px; fill: var(--spec); opacity: 1; }
+:root[data-visual="novo"] .hv-arcos { stroke-width: 1.5; stroke: var(--amb); stroke-dasharray: 14 11 3 11 22 39; opacity: 0.7; transform-origin: 100px 100px; animation: hv-gira var(--vel-arcos) linear infinite reverse; }
+:root[data-visual="novo"] .hv-seg { stroke-width: 4; stroke-dasharray: 2 4; opacity: 0.45; transform-origin: 100px 100px; animation: hv-gira var(--vel-seg) linear infinite; }
+:root[data-visual="novo"] .hv-sweep { opacity: 0; transform-origin: 100px 100px; transition: opacity 0.3s; }
+:root[data-visual="novo"] .hv-sweep path { stroke: none; }
+:root[data-visual="novo"] .hv-orbita { opacity: 0; transform-origin: 100px 100px; transition: opacity 0.3s; }
+:root[data-visual="novo"] .hv-orbita circle { fill: var(--amb); stroke: none; filter: drop-shadow(0 0 3px var(--amb)); }
+:root[data-visual="novo"] .hv-spec line { stroke: var(--spec); stroke-width: 2; stroke-linecap: round; opacity: 0.85; filter: drop-shadow(0 0 2px var(--hud-glow)); }
+
+/* Estados */
+:root[data-visual="novo"] .hudv[data-modo="idle"] { opacity: 0.8; }
+:root[data-visual="novo"] .hudv[data-modo="idle"] .hv-spec line { opacity: 0.35; }
+:root[data-visual="novo"] .hudv[data-modo="listening"] { --spec: var(--amb); --vel-seg: 14s; --vel-arcos: 30s; }
+:root[data-visual="novo"] .hudv[data-modo="speaking"] { --vel-seg: 10s; --vel-arcos: 24s; }
+:root[data-visual="novo"] .hudv[data-modo="thinking"] { --vel-seg: 3s; --vel-arcos: 8s; }
+:root[data-visual="novo"] .hudv[data-modo="thinking"] .hv-sweep { opacity: 1; animation: hv-gira var(--vel-sweep) linear infinite; }
+:root[data-visual="novo"] .hudv[data-modo="thinking"] .hv-orbita { opacity: 1; animation: hv-gira 3.6s linear infinite; }
+:root[data-visual="novo"] .hudv[data-modo="thinking"] .hv-seg { opacity: 0.8; }
+:root[data-visual="novo"] .hudv[data-modo="thinking"] .hv-mira path { animation: hv-pulso 1.2s ease-in-out infinite; }
+:root[data-visual="novo"] .hudv:is([data-modo="listening"], [data-modo="speaking"]) .hv-mira path { opacity: 0.9; }
+@keyframes hv-gira { to { rotate: 360deg; } }
+@keyframes hv-pulso { 50% { opacity: 0.15; } }
+
+/* Texto do estado ao lado do avatar: pisca de leve enquanto pensa. */
+:root[data-visual="novo"] .chat2[data-mode="thinking"] .chat-stage .state i { animation: hv-pulso 0.9s ease-in-out infinite; }
+:root[data-visual="novo"] .chat2[data-mode="listening"] .chat-stage .state { color: var(--amb); }
+
+/* Conversa no celular: espaço para o HUD não cobrir as sugestões. */
+@media (max-width: 1023px) {
+  :root[data-visual="novo"] .chat2.stage-big:not(:has(#msg:focus)) .chat-ava { width: min(40vw, 160px); height: min(40vw, 160px); margin: 46px auto 50px; }
+  :root[data-visual="novo"] .chat2.stage-big:not(:has(#msg:focus)) .chat-ava .hudv { inset: -30%; }
+  :root[data-visual="novo"] .greet-ava { margin: 40px auto 44px; }
+  :root[data-visual="novo"] .greet-ava .hudv { inset: -30%; }
+}
+/* Celular: Nova e Histórico em coluna na borda, fora do HUD. Com a dica da primeira visita aberta, o palco encolhe
+   para as sugestões continuarem à vista. */
+@media (max-width: 1023px) {
+  :root[data-visual="novo"] .chat2.stage-big:not(:has(#msg:focus)) .chat-stage .acts { flex-direction: column; }
+  :root[data-visual="novo"] .tip:not(.floating) ~ .chat2.stage-big:not(:has(#msg:focus)) .chat-ava { width: 112px; height: 112px; margin: 36px auto 36px; }
+}
+/* Avatar pequeno (conversa já iniciada no celular): só o essencial. */
+@media (max-width: 699px) {
+  :root[data-visual="novo"] .chat2:not(.stage-big) .hudv, :root[data-visual="novo"] .chat2:has(#msg:focus) .hudv { inset: -22%; }
+  :root[data-visual="novo"] .chat2:not(.stage-big) :is(.hv-mira, .hv-ticks, .hv-gauge, .hv-gauge-bg, .hv-lbl, .hv-num, .hv-arcos),
+  :root[data-visual="novo"] .chat2:has(#msg:focus) :is(.hv-mira, .hv-ticks, .hv-gauge, .hv-gauge-bg, .hv-lbl, .hv-num, .hv-arcos) { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-visual="novo"] .hudv * { animation: none !important; }
+}
+@media (forced-colors: active) { :root[data-visual="novo"] .hudv { display: none; } }
+
+/* Computador: a coluna do avatar tem ~290 px. O palco continua com 260 px (o teste pede 240 ou mais); o HUD ocupa
+   o palco inteiro e a imagem encolhe dentro dele, na mesma proporção do celular (raio 62,5 de 100). */
+@media (min-width: 700px) {
+  :root[data-visual="novo"] .chat-ava, :root[data-visual="novo"] .chat2:not([data-mode="idle"]) .chat-ava { width: min(100%, 260px); height: auto; min-height: 0; aspect-ratio: 1; max-height: none; }
+  :root[data-visual="novo"] .chat-ava .hudv { inset: 0; }
+  :root[data-visual="novo"] .chat-ava > .avatar { inset: 18.75%; }
+  :root[data-visual="novo"] .chat-ava::after { inset: 16%; }
+}
+
+/* Hoje: sem voz ali, então sem medidores; só os anéis e a mira. No tema claro, cores do claro (o avatar fica em .on-dark). */
+:root[data-visual="novo"] .greet-ava :is(.hv-gauge, .hv-gauge-bg, .hv-lbl, .hv-num) { display: none; }
+:root[data-visual="novo"][data-theme="light"] .greet-ava .hudv { color: #007f99; --spec: #007f99; --amb: #b45f00; --hud-glow: rgb(0 170 200 / 0.28); }
+@media (min-width: 1024px) { :root[data-visual="novo"] .greet-ava .hudv { inset: -20%; } }
