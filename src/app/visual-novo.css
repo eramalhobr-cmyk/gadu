@@ -64,6 +64,12 @@
   :root[data-visual="novo"] .greet-ava { margin: 40px auto 44px; }
   :root[data-visual="novo"] .greet-ava .hudv { inset: -30%; }
 }
+/* Celular: Nova e Histórico em coluna na borda, fora do HUD. Com a dica da primeira visita aberta, o palco encolhe
+   para as sugestões continuarem à vista. */
+@media (max-width: 1023px) {
+  :root[data-visual="novo"] .chat2.stage-big:not(:has(#msg:focus)) .chat-stage .acts { flex-direction: column; }
+  :root[data-visual="novo"] .tip:not(.floating) ~ .chat2.stage-big:not(:has(#msg:focus)) .chat-ava { width: 112px; height: 112px; margin: 36px auto 36px; }
+}
 /* Avatar pequeno (conversa já iniciada no celular): só o essencial. */
 @media (max-width: 699px) {
   :root[data-visual="novo"] .chat2:not(.stage-big) .hudv, :root[data-visual="novo"] .chat2:has(#msg:focus) .hudv { inset: -22%; }
