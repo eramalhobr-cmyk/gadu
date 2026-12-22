@@ -93,7 +93,7 @@ Atualizado em 23/11/2026 às 18:10 (Brasília): **3D, correções da rodada de r
 ## Em andamento
 | Trabalho | Estágio | Onde |
 |---|---|---|
-| **Notificação que resolve** (Feito, Tomei e Adiar 1h na notificação, com Desfazer) | **Desenvolvido em 22/12/2026**; publicação no PR desta entrega. Sem migração e sem custo. Falta validar no Android | branch `feat/notificacao-resolve`; [HANDOFF](docs/HANDOFF.md) de 22/12 |
+| **Notificação que resolve** (Feito, Tomei e Adiar 1h na notificação, com Desfazer) | **Publicado em 22/12/2026** (PR #170, merge `ba53deb`). Sem migração e sem custo. Falta validar no Android | branch `feat/notificacao-resolve`; [HANDOFF](docs/HANDOFF.md) de 22/12 |
 | **Anexar arquivo na conversa e importar extrato** (PDF do banco, CSV, OFX sem IA; foto e PDF escaneado com IA desligada) | **Publicado em 04/12/2026** (PR #168, merge `327dec6`). IA de foto e PDF escaneado desligada até o ok do custo. Falta validar com extrato real e no aparelho. Sem migração | branch `feat/anexos-conversa`; [HANDOFF](docs/HANDOFF.md) de 04/12 |
 | **Agenda de filhos** (fins de semana alternados, trocas, feriados) | **Publicada** em 24/11/2026 (migração aplicada, PR #126; voz completa no PR #128). Falta validar no aparelho | PRs #126 e #128 |
 | **Lista de compras** (mercado, sincronizada na conta) | **Publicada** em 23/11/2026 (migração aplicada, PR #123). Falta validar no aparelho | PR #123 |

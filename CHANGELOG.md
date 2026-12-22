@@ -1,9 +1,10 @@
 # GaDu · Changelog
 
-## 22/12/2026 · Notificação que resolve (Claude Code)
+## 22/12/2026 · Notificação que resolve (Claude Code, #170, publicado)
 - **Desenvolvido:** botões na notificação, no Android. Lembrete com "Feito" e "Adiar 1h"; dose do remédio com "Tomei" e "Adiar 1h". Um toque grava sem abrir o app e a notificação vira uma confirmação com "Desfazer". "Tomei" usa a dose do perfil e o próximo local do rodízio, e não duplica se já houve dose nas últimas 12 horas. Sem sessão ou sem internet, o toque abre o app na tela certa. No iPhone não há botões: o toque abre o app, como antes.
 - **Segurança:** rota `/api/push/acao` com sessão, zod, checagem de origem e só itens da pessoa (RLS); o service worker só aceita 4 ações conhecidas e no máximo 2 botões. Interruptor `PUSH_ACOES_ENABLED` (ligado; `0` tira os botões e desliga a rota).
 - **Testado:** `npx tsc --noEmit`, `npm test` (751 de unidade e 393 de integração, com 3 de unidade, 8 da rota, 5 do service worker e 1 do agendador novos) e `npm run build`.
+- **Publicado:** PR #170, merge `ba53deb`, CI verde (verify, database, e2e-public, e2e-auth). Em produção: service worker `gadu-v9` com a ação servido; `/api/push/acao` sem sessão responde 401. Falta validar no Android.
 - **Também:** PR #169 (docs do #168) integrado com o ok do Eduardo. O PR #144 (planejamento antigo da Dieta, já publicada no #157) ficou aberto, com conflito.
 
 ## 04/12/2026 · Anexar arquivo na conversa e importar extrato (Claude Code, #168, publicado)
