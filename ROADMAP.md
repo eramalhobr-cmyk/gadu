@@ -12,6 +12,7 @@ Pedido: visual mais moderno e futurista, aplicado para testar, com um jeito fác
 | HUD animado em volta do GaDu (Conversa e Hoje) com estados repouso, ouvindo, pensando e respondendo; espectro com a voz real | feito |
 | Configurações > Visual: Novo ou Clássico (cookie `gadu_visual`) | feito |
 | Reverter para todos com `VISUAL_PADRAO=classico` | feito |
+| Publicar | publicado (#172, merge `67155b2`) |
 | Validar no aparelho e decidir se o clássico sai de vez | pendente (Eduardo) |
 
 ### Prioridade do Eduardo (22/12/2026): Notificação que resolve · publicado (#170)
