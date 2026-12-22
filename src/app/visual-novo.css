@@ -76,10 +76,13 @@
 }
 @media (forced-colors: active) { :root[data-visual="novo"] .hudv { display: none; } }
 
-/* Computador: a coluna do avatar tem ~290 px; o avatar encolhe para o HUD caber inteiro nela. */
+/* Computador: a coluna do avatar tem ~290 px. O palco continua com 260 px (o teste pede 240 ou mais); o HUD ocupa
+   o palco inteiro e a imagem encolhe dentro dele, na mesma proporção do celular (raio 62,5 de 100). */
 @media (min-width: 700px) {
-  :root[data-visual="novo"] .chat-ava, :root[data-visual="novo"] .chat2:not([data-mode="idle"]) .chat-ava { width: min(62%, 190px); height: auto; min-height: 0; aspect-ratio: 1; max-height: none; margin: 52px auto 48px; }
-  :root[data-visual="novo"] .chat-ava .hudv { inset: -24%; }
+  :root[data-visual="novo"] .chat-ava, :root[data-visual="novo"] .chat2:not([data-mode="idle"]) .chat-ava { width: min(100%, 260px); height: auto; min-height: 0; aspect-ratio: 1; max-height: none; }
+  :root[data-visual="novo"] .chat-ava .hudv { inset: 0; }
+  :root[data-visual="novo"] .chat-ava > .avatar { inset: 18.75%; }
+  :root[data-visual="novo"] .chat-ava::after { inset: 16%; }
 }
 
 /* Hoje: sem voz ali, então sem medidores; só os anéis e a mira. No tema claro, cores do claro (o avatar fica em .on-dark). */
