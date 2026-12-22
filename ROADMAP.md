@@ -4,6 +4,18 @@
 
 Pedido do Eduardo: no mínimo 5 frentes em paralelo, cada uma até a publicação. Uma branch e um PR por frente, e só entra no `main` com o CI verde. O que mexe em banco ou custo espera aprovação antes de ir para produção.
 
+### Prioridade do Eduardo (22/12/2026): Notificação que resolve · em publicação
+Pedido: "faça essa sugestão" (a feature de mais agilidade no dia a dia). Botões na própria notificação, sem abrir o app. Sem migração, sem IA e sem custo.
+
+| Item | Situação |
+|---|---|
+| Lembrete: **Feito** e **Adiar 1h** | desenvolvido (`src/lib/push-acoes.ts`, `/api/push/acao`, `public/sw.js`, `cron/tick`) |
+| Dose do remédio: **Tomei** (dose do perfil, local pelo rodízio, não duplica em 12 h) e **Adiar 1h** (vira lembrete que volta com os mesmos botões) | desenvolvido |
+| Confirmação no lugar da notificação, com **Desfazer** (dose: até 15 min) | desenvolvido |
+| Imagem de como fica: `docs/design/notificacao-que-resolve.png` | feito |
+| Conta vencendo com **Paguei** e e-mail com **Resolvido** | planejado (as contas ainda não mandam notificação) |
+| Validar no Android (os botões não aparecem no iPhone; lá o toque abre o app como antes) | no aparelho |
+
 ### Prioridade do Eduardo (04/12/2026): Anexar arquivo na conversa e importar extrato · publicado (#168)
 Pedido: "anexar PDF, imagem ou outro arquivo em qualquer conversa com o Gadu, e ele ler, entender e usar no contexto da conversa, além de atualizar o Financeiro quando for extrato". Sem migração. A leitura de foto e PDF escaneado usa IA e fica **desligada** até o ok do custo.
 

@@ -3,6 +3,7 @@ import { timingSafeEqual } from "node:crypto";
 import { briefingText, parseTime, spNow } from "@/lib/briefing";
 import { accessToken, events, inbox } from "@/lib/google";
 import { pushConfigured, sendPush, type Sub } from "@/lib/push";
+import { botoesDe, LEMBRETE_DOSE, pushAcoesEnabled } from "@/lib/push-acoes";
 import { embed, embeddingsAvailable, toVector } from "@/lib/embeddings";
 import { buscaSignificadoEnabled } from "@/lib/busca-significado";
 import { indexarComOrcamento, indexarMensagens, type ParaIndexar } from "@/lib/busca-significado-servidor";
@@ -68,7 +69,12 @@ async function reminders(db: Db) {
     // Marca antes de enviar: se duas execuções se cruzarem, só uma envia.
     const { data: claimed } = await db.from("reminders").update({ status: "sent", sent_at: new Date().toISOString() }).eq("id", r.id).eq("status", "pending").select("id");
     if (!claimed?.length) continue;
-    sent += await push(db, r.user_id as string, { title: "Lembrete", body: r.text as string, url: "/app?tab=hoje", tag: `lembrete-${r.id}` });
+    // Botões Feito e Adiar 1h; o lembrete criado pelo "Adiar" da dose volta com Tomei e Adiar 1h.
+    const ehDose = r.text === LEMBRETE_DOSE && dietaEnabled();
+    const acoes = !pushAcoesEnabled() ? {} : ehDose
+      ? { actions: botoesDe("dose"), alvo: { tipo: "dose" as const, id: Number(r.id) } }
+      : { actions: botoesDe("lembrete"), alvo: { tipo: "lembrete" as const, id: Number(r.id) } };
+    sent += await push(db, r.user_id as string, { title: ehDose ? "Dose do remédio" : "Lembrete", body: r.text as string, url: ehDose ? "/app?tab=dieta" : "/app?tab=hoje", tag: `lembrete-${r.id}`, ...acoes });
   }
   return sent;
 }
@@ -191,7 +197,7 @@ async function dietaLembretes(db: Db) {
     if (!aviso) continue;
     const { data: claimed } = await db.from("dieta_perfil").update({ ultimo_lembrete: hoje }).eq("user_id", uid).or(`ultimo_lembrete.is.null,ultimo_lembrete.lt.${hoje}`).select("user_id");
     if (!claimed?.length) continue; // outro tick já reservou
-    sent += await push(db, uid, { title: aviso.titulo, body: aviso.texto, url: "/app?tab=dieta", tag: `dieta-dose-${hoje}` });
+    sent += await push(db, uid, { title: aviso.titulo, body: aviso.texto, url: "/app?tab=dieta", tag: `dieta-dose-${hoje}`, ...(pushAcoesEnabled() ? { actions: botoesDe("dose"), alvo: { tipo: "dose" as const } } : {}) });
   }
   return sent;
 }

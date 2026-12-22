@@ -1,5 +1,13 @@
 # GaDu · Diário de bordo entre IAs
 
+## 22/12/2026 · Claude Code · Notificação que resolve
+Pedido do Eduardo: revisar o GaDu e fazer a feature de mais agilidade no dia a dia; ele escolheu a "Notificação que resolve" e pediu para publicar os PRs pendentes. Branch `feat/notificacao-resolve`. Sem migração, sem IA.
+- **Como funciona:** o agendador (`cron/tick`) manda `actions` (até 2) e `alvo` (`{tipo, id}`) no push do lembrete e da dose. O service worker (`gadu-v9`) trata o toque no botão: POST em `/api/push/acao` com a sessão; se der certo, troca a notificação pela confirmação (mesma tag, silenciosa) com "Desfazer", que some sozinha; se falhar, abre o app na rota do aviso.
+- **Regras:** lembrete Feito = `done`, Adiar = `pending` em +1 h, Desfazer = `sent`. Dose Tomei = insere em `dieta_doses` com a dose do perfil e `proximoLocal`, não duplica em 12 h e conclui o lembrete de origem; Adiar = lembrete "Tomar a dose do remédio" em +1 h, que volta com Tomei e Adiar; Desfazer apaga a dose só até 15 min.
+- **Interruptor:** `PUSH_ACOES_ENABLED` (ligado; `0` tira os botões e a rota responde 404).
+- **PRs:** #169 integrado com o ok do Eduardo. #144 é o planejamento antigo da Dieta (já publicada no #157), com conflito; não mexi. Sugiro fechar.
+- **A revisar:** testar no Android de verdade (botões, Desfazer, confirmação sumindo); a sessão do service worker depende do cookie do Supabase estar válido (se expirou, o toque abre o app). Próximos: "Paguei" na conta vencendo (as contas ainda não mandam push) e "Resolvido" no e-mail.
+
 ## 04/12/2026 · 12:10 · Claude Code · Anexar arquivo na conversa e importar extrato
 Pedido do Eduardo (pela sessão de coordenação): anexar PDF, foto ou outro arquivo em qualquer conversa, o GaDu usar no contexto, e atualizar o Financeiro quando for extrato. Branch `feat/anexos-conversa`, PR #168. Sem migração.
 - **Diagnóstico do "botão não faz nada":** não havia anexo em conversa nenhuma nem importação de extrato. O "Adicionar" de Contas abre o formulário de conta e o "Foto do código" só lê código de barras no aparelho; os dois respondem no celular emulado (Pixel 7). Se algum botão seguir sem resposta no aparelho real, falta saber qual tela.
