@@ -1,7 +1,7 @@
 # GaDu · Diário de bordo entre IAs
 
 ## 22/12/2026 · Claude Code · Notificação que resolve
-Pedido do Eduardo: revisar o GaDu e fazer a feature de mais agilidade no dia a dia; ele escolheu a "Notificação que resolve" e pediu para publicar os PRs pendentes. Branch `feat/notificacao-resolve`. Sem migração, sem IA.
+Pedido do Eduardo: revisar o GaDu e fazer a feature de mais agilidade no dia a dia; ele escolheu a "Notificação que resolve" e pediu para publicar os PRs pendentes. Branch `feat/notificacao-resolve`, PR #170 (merge `ba53deb`, CI verde; em produção o service worker `gadu-v9` foi servido e `/api/push/acao` sem sessão responde 401). Sem migração, sem IA.
 - **Como funciona:** o agendador (`cron/tick`) manda `actions` (até 2) e `alvo` (`{tipo, id}`) no push do lembrete e da dose. O service worker (`gadu-v9`) trata o toque no botão: POST em `/api/push/acao` com a sessão; se der certo, troca a notificação pela confirmação (mesma tag, silenciosa) com "Desfazer", que some sozinha; se falhar, abre o app na rota do aviso.
 - **Regras:** lembrete Feito = `done`, Adiar = `pending` em +1 h, Desfazer = `sent`. Dose Tomei = insere em `dieta_doses` com a dose do perfil e `proximoLocal`, não duplica em 12 h e conclui o lembrete de origem; Adiar = lembrete "Tomar a dose do remédio" em +1 h, que volta com Tomei e Adiar; Desfazer apaga a dose só até 15 min.
 - **Interruptor:** `PUSH_ACOES_ENABLED` (ligado; `0` tira os botões e a rota responde 404).
