@@ -1,7 +1,9 @@
 import webpush from "web-push";
+import type { AlvoPush, BotaoPush } from "./push-acoes.ts";
 
 // Notificações no celular (Web Push). A chave privada fica só no servidor.
-export type PushPayload = { title: string; body: string; url?: string; tag?: string };
+/** `actions` e `alvo`: botões da notificação que resolve (ver push-acoes.ts). */
+export type PushPayload = { title: string; body: string; url?: string; tag?: string; actions?: BotaoPush[]; alvo?: AlvoPush };
 export type Sub = { id: number; endpoint: string; p256dh: string; auth: string };
 
 export function pushConfigured(): boolean {

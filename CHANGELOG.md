@@ -1,5 +1,11 @@
 # GaDu · Changelog
 
+## 22/12/2026 · Notificação que resolve (Claude Code)
+- **Desenvolvido:** botões na notificação, no Android. Lembrete com "Feito" e "Adiar 1h"; dose do remédio com "Tomei" e "Adiar 1h". Um toque grava sem abrir o app e a notificação vira uma confirmação com "Desfazer". "Tomei" usa a dose do perfil e o próximo local do rodízio, e não duplica se já houve dose nas últimas 12 horas. Sem sessão ou sem internet, o toque abre o app na tela certa. No iPhone não há botões: o toque abre o app, como antes.
+- **Segurança:** rota `/api/push/acao` com sessão, zod, checagem de origem e só itens da pessoa (RLS); o service worker só aceita 4 ações conhecidas e no máximo 2 botões. Interruptor `PUSH_ACOES_ENABLED` (ligado; `0` tira os botões e desliga a rota).
+- **Testado:** `npx tsc --noEmit`, `npm test` (751 de unidade e 393 de integração, com 3 de unidade, 8 da rota, 5 do service worker e 1 do agendador novos) e `npm run build`.
+- **Também:** PR #169 (docs do #168) integrado com o ok do Eduardo. O PR #144 (planejamento antigo da Dieta, já publicada no #157) ficou aberto, com conflito.
+
 ## 04/12/2026 · Anexar arquivo na conversa e importar extrato (Claude Code, #168, publicado)
 - **Desenvolvido:** clipe na conversa e no assistente de qualquer tela para anexar PDF, foto, CSV, OFX ou TXT. O GaDu lê o arquivo e usa o texto na resposta; agência, conta, CPF, cartão e chave Pix saem antes de ir para a IA, e o arquivo não fica guardado. Extrato da conta ou fatura em PDF do banco, CSV ou OFX vira uma lista de gastos para conferir: o que já foi lançado vem desmarcado, a categoria sai das suas regras ou do nome do estabelecimento, e o resto entra em Outros "a confirmar". "Importar extrato" no Financeiro faz o mesmo, e um PDF compartilhado do celular vai para ele. Foto e PDF escaneado precisam de IA: prontos, mas desligados até o ok do custo. Sem migração.
 - **Testado:** `npx tsc --noEmit`, `npm test` (748 de unidade e 379 de integração, com 13 testes novos de leitura de extrato, PDF, privacidade e saída da IA, 5 da rota com isolamento entre pessoas e 3 do anexo na conversa), `npm run build`; no navegador a 390 px com Supabase simulado: anexar um PDF de extrato gerado pelo Chromium, cartão com 4 gastos, "Lançar" gravando 4 gastos com origem `extrato`, "Importar extrato" com CSV no Financeiro e o aviso de foto sem IA; sem rolagem lateral.

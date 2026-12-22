@@ -60,7 +60,8 @@ async function rpc(name: string, args?: Record<string, unknown>) {
   return { data: 0, error: null };
 }
 mock.module(src("lib/supabase/admin.ts"), { namedExports: { supabaseAdmin: () => ({ from, rpc }) } });
-mock.module(src("lib/push.ts"), { namedExports: { pushConfigured: () => true, sendPush: async () => ({ sent: 1, gone: [] }) } });
+const payloads: Record<string, unknown>[] = [];
+mock.module(src("lib/push.ts"), { namedExports: { pushConfigured: () => true, sendPush: async (_s: unknown, p: Record<string, unknown>) => { payloads.push(p); return { sent: 1, gone: [] }; } } });
 mock.module(src("lib/google.ts"), { namedExports: { accessToken: async (_db: unknown, id: string) => { googleFor.push(id); return "t"; }, events: async () => [], inbox: async () => [] } });
 mock.module(src("lib/embeddings.ts"), { namedExports: { embeddingsAvailable: () => true, embed: async (xs: string[]) => xs.map(() => [0]), toVector: () => "[0]" } });
 mock.module(src("lib/briefing.ts"), {
@@ -129,6 +130,21 @@ test("sem conseguir saber quem está bloqueado, não processa ninguém às cegas
   assert.equal(j.evenings, -1);
   assert.equal(j.indexed, -1);
   membersError = false;
+});
+
+test("notificação que resolve: o lembrete sai com Feito e Adiar 1h e o id dele; desligado, sem botões", async () => {
+  payloads.length = 0;
+  await tick();
+  const lem = payloads.find((p) => String(p.tag) === "lembrete-2");
+  assert.ok(lem, "lembrete da pessoa ativa enviado");
+  assert.deepEqual(lem.actions, [{ action: "feito", title: "Feito" }, { action: "adiar", title: "Adiar 1h" }]);
+  assert.deepEqual(lem.alvo, { tipo: "lembrete", id: 2 });
+  payloads.length = 0;
+  process.env.PUSH_ACOES_ENABLED = "0";
+  await tick();
+  const sem = payloads.find((p) => String(p.tag) === "lembrete-2");
+  assert.ok(sem && !("actions" in sem));
+  delete process.env.PUSH_ACOES_ENABLED;
 });
 
 test("sem o segredo do agendador, recusa", async () => {

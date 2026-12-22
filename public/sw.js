@@ -1,7 +1,7 @@
 // Service worker do GaDu: deixa o app abrir rápido e mostra uma tela amigável sem internet.
 // Nunca guarda respostas de API, login ou dados da pessoa. Única exceção: o que a pessoa manda pelo "Compartilhar"
 // fica guardado só até o leitor do Financeiro abrir (segundos) e é apagado assim que é lido.
-const VERSION = "gadu-v8";
+const VERSION = "gadu-v9";
 const SHARE = "gadu-compartilhar";
 const SHELL = ["/offline", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/badge-96.png"];
 
@@ -71,28 +71,79 @@ self.addEventListener("push", (event) => {
       badge: "/icons/badge-96.png",
       tag: d.tag || undefined,
       renotify: Boolean(d.tag),
-      data: { url },
+      actions: botoes(d.actions),
+      data: { url, alvo: alvoValido(d.alvo) },
     }),
   );
 });
 
-self.addEventListener("notificationclick", (event) => {
-  event.notification.close();
-  const raw = (event.notification.data && event.notification.data.url) || "/app";
+// Notificação que resolve: até 2 botões (Tomei, Feito, Adiar 1h) que gravam sem abrir o app. Só ações conhecidas.
+const ACOES = { feito: 1, adiar: 1, tomei: 1, desfazer: 1 };
+function botoes(lista) {
+  if (!Array.isArray(lista)) return [];
+  return lista.filter((b) => b && ACOES[b.action] && typeof b.title === "string").slice(0, 2).map((b) => ({ action: b.action, title: b.title.slice(0, 20) }));
+}
+function alvoValido(a) {
+  if (!a || (a.tipo !== "lembrete" && a.tipo !== "dose")) return null;
+  const out = { tipo: a.tipo };
+  for (const k of ["id", "lembrete"]) if (Number.isSafeInteger(a[k]) && a[k] > 0) out[k] = a[k];
+  if (typeof a.dose === "string" && /^[0-9a-f-]{36}$/i.test(a.dose)) out.dose = a.dose;
+  return out;
+}
+const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** Toque num botão: grava pela rota do app (com a sessão) e troca a notificação pela confirmação com Desfazer. */
+async function resolver(notificacao, acao) {
+  const dados = notificacao.data || {};
+  const alvo = dados.alvo;
+  const url = dados.url || "/app";
+  let r = null;
+  try {
+    const res = await fetch("/api/push/acao", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...alvo, acao }) });
+    r = res.ok ? await res.json() : null;
+  } catch { r = null; }
+  // Sem sessão, sem internet ou erro: abre o app na tela certa para a pessoa resolver lá.
+  if (!r || !r.ok) return abrir(url);
+  const tag = notificacao.tag || `acao-${Date.now()}`;
+  const proximo = acao !== "desfazer" && r.alvo ? alvoValido(r.alvo) : null;
+  await self.registration.showNotification(r.titulo || "Feito", {
+    body: r.texto || "",
+    icon: "/icons/icon-192.png?v=4",
+    badge: "/icons/badge-96.png",
+    tag,
+    silent: true,
+    actions: proximo ? [{ action: "desfazer", title: "Desfazer" }] : [],
+    data: { url, alvo: proximo, confirmacao: true },
+  });
+  // A confirmação some sozinha depois de alguns segundos (o Desfazer vale enquanto ela está na tela).
+  await espera(proximo ? 12000 : 4000);
+  const abertas = await self.registration.getNotifications({ tag });
+  for (const n of abertas) if (n.data && n.data.confirmacao) n.close();
+}
+
+function abrir(raw) {
   // Só rotas do próprio GaDu (nunca outro site, mesmo que o servidor mande).
   const target = new URL(raw, self.location.origin);
   const url = target.origin === self.location.origin ? target.href : new URL("/app", self.location.origin).href;
-  event.waitUntil(
-    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
-      for (const c of list) {
-        // Foca primeiro (precisa do toque do usuário ainda valendo) e depois leva para a rota certa.
-        if (new URL(c.url).origin === self.location.origin && "focus" in c) {
-          return c.focus().then((w) => (w && "navigate" in w && w.url !== url ? w.navigate(url) : w)).catch(() => self.clients.openWindow(url));
-        }
+  return self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+    for (const c of list) {
+      // Foca primeiro (precisa do toque do usuário ainda valendo) e depois leva para a rota certa.
+      if (new URL(c.url).origin === self.location.origin && "focus" in c) {
+        return c.focus().then((w) => (w && "navigate" in w && w.url !== url ? w.navigate(url) : w)).catch(() => self.clients.openWindow(url));
       }
-      return self.clients.openWindow(url);
-    }),
-  );
+    }
+    return self.clients.openWindow(url);
+  });
+}
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const dados = event.notification.data || {};
+  if (event.action && ACOES[event.action] && dados.alvo) {
+    event.waitUntil(resolver(event.notification, event.action));
+    return;
+  }
+  event.waitUntil(abrir(dados.url || "/app"));
 });
 
 // A assinatura de push expirou ou foi trocada pelo navegador: assina de novo e avisa o servidor,
