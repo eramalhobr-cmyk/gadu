@@ -1,4 +1,5 @@
 "use client";
+import { HudVivo } from "@/components/HudVivo";
 import { MSG } from "@/lib/errors";
 import { useCallback, useEffect, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
@@ -211,7 +212,7 @@ export function TodayPage(props: {
         <h2 id="band-agora" className="band-t"><i aria-hidden="true" />Agora</h2>
         {/* (1) Saudação: o botão principal é falar. A ação do momento fica ao lado. */}
         <section className="greet" aria-label="Saudação">
-          <div className="greet-ava on-dark" aria-hidden="true"><Avatar mode={props.busy ? "thinking" : "idle"} compact /></div>
+          <div className="greet-ava on-dark" aria-hidden="true"><Avatar mode={props.busy ? "thinking" : "idle"} compact /><HudVivo modo={props.busy ? "thinking" : "idle"} /></div>
           <div className="greet-txt">
             <span className="greet-date">{date}</span>
             <h1>{greeting()}{props.name ? `, ${props.name}` : ""}.</h1>

@@ -1,4 +1,5 @@
 "use client";
+import { HudVivo } from "@/components/HudVivo";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Avatar } from "./RobotFace";
 import { ActionCard, initialCard, runAction, undoAction, type CardState } from "./ActionCard";
@@ -1272,7 +1273,7 @@ export function GaduApp(props: {
         {view === "conversa" && (
           <main className={`chat2 ${active || messages.length === 0 ? "stage-big" : ""}`} data-mode={listening ? "listening" : mode} id="conteudo">
             <aside className="chat-stage" aria-label="GaDu">
-              <div className="chat-ava" ref={chatAvaRef}><Avatar mode={mode} label={`GaDu: ${stateLabel}`} /></div>
+              <div className="chat-ava" ref={chatAvaRef}><Avatar mode={mode} label={`GaDu: ${stateLabel}`} /><HudVivo modo={listening ? "listening" : mode} /></div>
               <div className="meta">
                 <b className="who">GaDu</b>
                 <span className={`state ${mode === "thinking" ? "hot" : ""}`}><i />{stateLabel}</span>

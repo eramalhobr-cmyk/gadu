@@ -1,5 +1,12 @@
 # GaDu · Diário de bordo entre IAs
 
+## 22/12/2026 · Claude Code · Visual novo "HUD vivo"
+Pedido do Eduardo: visual mais moderno e futurista, aplicado para testar, com um jeito fácil de reverter. Mostrei uma primeira versão limpa ("Aurora"); ele preferiu a base do clássico escuro com mais vida em volta da imagem do GaDu, "que signifique que ela está pensando, conversando conosco". Branch `feat/visual-novo`. Sem migração, sem custo, sem dependência nova.
+- **Como funciona:** `layout.tsx` põe `data-visual` no `<html>` a partir do cookie `gadu_visual`, com padrão em `VISUAL_PADRAO` (vazio = `novo`). `HudVivo` (`src/components/HudVivo.tsx`) é um SVG decorativo (`aria-hidden`) dentro de `.chat-ava` (Conversa) e `.greet-ava` (Hoje); usa `useNivel` e `espectro` do modo voz para o espectro e o medidor, e para de desenhar quando está escondido. O CSS (`src/app/visual-novo.css`) só vale sob `:root[data-visual="novo"]`; no clássico o HUD fica `display: none` e os anéis antigos voltam.
+- **Estados:** `data-modo` = idle, listening (âmbar), thinking (varredura e órbita, anéis acelerados), speaking. Movimento reduzido: nada gira.
+- **Reverter:** Configurações > Visual > Clássico (no aparelho); `VISUAL_PADRAO=classico` na Vercel (todos que não escolheram); ou reverter o PR.
+- **A revisar:** conferir no aparelho real com voz de verdade (o espectro nas capturas foi simulado). Na Conversa, com o cartão de dica da primeira visita aberto, o avatar cobre a primeira linha de sugestões (já acontecia no clássico). No celular, os botões Nova e Histórico encostam no canto da mira.
+
 ## 22/12/2026 · Claude Code · Notificação que resolve
 Pedido do Eduardo: revisar o GaDu e fazer a feature de mais agilidade no dia a dia; ele escolheu a "Notificação que resolve" e pediu para publicar os PRs pendentes. Branch `feat/notificacao-resolve`, PR #170 (merge `ba53deb`, CI verde; em produção o service worker `gadu-v9` foi servido e `/api/push/acao` sem sessão responde 401). Sem migração, sem IA.
 - **Como funciona:** o agendador (`cron/tick`) manda `actions` (até 2) e `alvo` (`{tipo, id}`) no push do lembrete e da dose. O service worker (`gadu-v9`) trata o toque no botão: POST em `/api/push/acao` com a sessão; se der certo, troca a notificação pela confirmação (mesma tag, silenciosa) com "Desfazer", que some sozinha; se falhar, abre o app na rota do aviso.

@@ -4,6 +4,16 @@
 
 Pedido do Eduardo: no mínimo 5 frentes em paralelo, cada uma até a publicação. Uma branch e um PR por frente, e só entra no `main` com o CI verde. O que mexe em banco ou custo espera aprovação antes de ir para produção.
 
+### Prioridade do Eduardo (22/12/2026): Visual novo "HUD vivo"
+Pedido: visual mais moderno e futurista, aplicado para testar, com um jeito fácil de reverter. Depois: "Gosto do conversa escuro clássico ... como um Jarvis ... sem tirar a nossa imagem no meio ... que signifique que ela está pensando, conversando conosco". Só front-end; sem migração e sem custo.
+
+| Item | Situação |
+|---|---|
+| HUD animado em volta do GaDu (Conversa e Hoje) com estados repouso, ouvindo, pensando e respondendo; espectro com a voz real | feito |
+| Configurações > Visual: Novo ou Clássico (cookie `gadu_visual`) | feito |
+| Reverter para todos com `VISUAL_PADRAO=classico` | feito |
+| Validar no aparelho e decidir se o clássico sai de vez | pendente (Eduardo) |
+
 ### Prioridade do Eduardo (22/12/2026): Notificação que resolve · publicado (#170)
 Pedido: "faça essa sugestão" (a feature de mais agilidade no dia a dia). Botões na própria notificação, sem abrir o app. Sem migração, sem IA e sem custo.
 

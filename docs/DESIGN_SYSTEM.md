@@ -130,6 +130,9 @@ Tarefas, Projetos, Metas, Financeiro, Memória e Agentes (e o painel Lembretes, 
 - Aplicar o sistema aos módulos novos quando forem construídos (o 3D tem estilo próprio em `studio3d.css`, outra frente).
 
 
+## Visual "HUD vivo" (22/12/2026)
+Camada opcional sobre o tema JARVIS: `src/components/HudVivo.tsx` + `src/app/visual-novo.css`, sob `:root[data-visual="novo"]` (padrão; Configurações > Visual volta ao clássico). SVG 200x200 em volta do avatar (`inset` negativo): mira, régua (60 traços, âmbar a cada 5), medidores de voz (`--lvl`), anel de arcos âmbar (gira ao contrário), anel segmentado (velocidade por estado), varredura e órbita (só pensando), espectro de 72 traços a partir do raio 67. Cor do espectro em `--spec` (ciano; âmbar ouvindo).
+
 ## Tema JARVIS (23/11/2026, direção G2)
 Camada final em `src/app/jarvis.css` sobre os tokens de `v2.css`: HUD ciano/âmbar, claro padrão e escuro opção. Classes reutilizáveis: `.hud-frame` (painel com cantos em colchete), `.hud-core` (núcleo com anéis; usa `--lvl` de 0 a 1 para reagir à voz), `.num` (número em mono com algarismos de largura fixa). Microfone central sólido (`--mic-a` → `--mic-b`) com `z-index` acima da barra; conteúdo com folga embaixo. Ver `DESIGN.md`.
 

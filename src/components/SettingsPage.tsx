@@ -3,6 +3,7 @@ import { MSG, actionFailed } from "@/lib/errors";
 import type { ViewId } from "@/lib/modules";
 import type { Theme } from "@/lib/theme";
 import { applyTextSize, readTextSize, TEXT_SIZES, type TextSize } from "@/lib/text-size";
+import { applyVisual, readVisual, VISUAIS, type Visual } from "@/lib/visual";
 import { useCallback, useEffect, useState } from "react";
 import { canSpeak, listVoices, voiceLabel, type Speaker } from "@/lib/speech";
 import { DENIED_HELP, deviceLabel, permissionMessage, pushSupport, type PushSupport } from "@/lib/push-client";
@@ -123,6 +124,7 @@ export function SettingsPage(props: {
                 ))}
               </div>
             </section>
+            <VisualCard />
             <TextSizeCard />
             <VoiceCard {...props} />
           </div>
@@ -587,6 +589,29 @@ function NotificationsCard() {
       <label className="switch"><span>Nota diária de investimentos (IA)</span><input type="checkbox" role="switch" className="sr" checked={investNota} onChange={(e) => saveInvestNota(e.target.checked)} /><i className="tgl" aria-hidden="true" /></label>
       <p className="muted m0 fs-sm">Nos dias úteis, quatro analistas de IA comentam as suas ações e fundos e um gestor resume. Entra no briefing e em Investimentos. Tem custo de IA (pequeno); desligue quando quiser.</p>
       {msg && <span className="muted" role="status">{msg}</span>}
+    </section>
+  );
+}
+
+/** Visual novo ou clássico: vale na hora e fica guardado neste aparelho (cookie). */
+function VisualCard() {
+  const [v, setV] = useState<Visual>("novo");
+  useEffect(() => { setV(readVisual()); }, []);
+  function pick(x: Visual) {
+    applyVisual(x);
+    setV(x);
+  }
+  return (
+    <section className="card" id="visual">
+      <h2>Visual</h2>
+      <div className="text-opts vis-opts" role="group" aria-label="Visual do app">
+        {VISUAIS.map((o) => (
+          <button key={o.id} className="text-opt" aria-pressed={v === o.id} onClick={() => pick(o.id)}>
+            <b>{o.label}</b>
+          </button>
+        ))}
+      </div>
+      <p className="text-sample">{VISUAIS.find((o) => o.id === v)?.hint} Vale para todas as telas deste aparelho.</p>
     </section>
   );
 }

@@ -10,9 +10,11 @@ import "./paineis.css";
 import "./voz-imersiva.css";
 import "./design-v2.css";
 import "./desktop.css";
+import "./visual-novo.css";
 import { cookies } from "next/headers";
 import { parseTheme, THEME_COLOR, THEME_COOKIE } from "@/lib/theme";
 import { parseTextSize, TEXT_COOKIE } from "@/lib/text-size";
+import { parseVisual, VISUAL_COOKIE } from "@/lib/visual";
 
 const display = Michroma({ subsets: ["latin"], weight: "400", variable: "--font-display", display: "swap" });
 const body = Instrument_Sans({ subsets: ["latin"], variable: "--font-body", display: "swap" });
@@ -49,8 +51,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const theme = parseTheme(jar.get(THEME_COOKIE)?.value);
   // Tamanho do texto escolhido em Configurações (UX-3): 100, 115 ou 130%.
   const texto = parseTextSize(jar.get(TEXT_COOKIE)?.value);
+  // Visual novo ou clássico (Configurações > Visual); o padrão vem de VISUAL_PADRAO.
+  const visual = parseVisual(jar.get(VISUAL_COOKIE)?.value);
   return (
-    <html lang="pt-BR" data-theme={theme} data-texto={texto} className={`${display.variable} ${body.variable} ${mono.variable}`}>
+    <html lang="pt-BR" data-theme={theme} data-texto={texto} data-visual={visual} className={`${display.variable} ${body.variable} ${mono.variable}`}>
       <body>{children}</body>
     </html>
   );
